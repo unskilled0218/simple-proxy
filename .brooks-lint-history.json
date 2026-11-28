@@ -12,5 +12,7 @@
   {"date":"2026-11-28","mode":"Health Dashboard","score":100,"findings":{"critical":0,"warning":0,"suggestion":1},"scope":"009-compose-init plan"},
   {"date":"2026-11-28","mode":"Health Dashboard","score":99,"findings":{"critical":0,"warning":1,"suggestion":1},"scope":"009-compose-init branch"},
   {"date":"2026-11-28","mode":"Health Dashboard","score":100,"findings":{"critical":0,"warning":0,"suggestion":1},"scope":"010-edit-remove-proxy plan"},
-  {"date":"2026-11-28","mode":"Health Dashboard","score":100,"findings":{"critical":0,"warning":0,"suggestion":1},"scope":"010-edit-remove-proxy branch"}
+  {"date":"2026-11-28","mode":"Health Dashboard","score":100,"findings":{"critical":0,"warning":0,"suggestion":1},"scope":"010-edit-remove-proxy branch"},
+  {"date":"2026-11-28","mode":"Health Dashboard","score":100,"findings":{"critical":0,"warning":0,"suggestion":1},"scope":"011-websocket-and-route-order plan"},
+  {"date":"2026-11-28","mode":"Health Dashboard","score":100,"findings":{"critical":0,"warning":0,"suggestion":1},"scope":"011-websocket-and-route-order branch"}
 ]
