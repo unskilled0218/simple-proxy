@@ -5,7 +5,11 @@
 
 ## Start the service
 
-In `docker-compose.yml`, set `services.proxy.environment.ADMIN_PASSWORD` to a strong local password. Keep the password out of version control. Adjust `BASE_DOMAIN` (`home.lan`) and `ALLOWED_NETWORKS` (`192.168.0.0/24`) for your LAN. Ensure `./data` exists and the container user (UID 1000) can write to it, then start the service:
+In `docker-compose.yml`, set `services.proxy.environment.ADMIN_PASSWORD` to a strong local password. Keep the password out of version control. Adjust `BASE_DOMAIN` (`home.lan`) and `ALLOWED_NETWORKS` (`192.168.0.0/24`) for your LAN.
+
+The image runs as UID 568 and GID 568. For a fresh deployment, create the host directory with `sudo install -d -m 0700 -o 568 -g 568 ./data`. For an upgrade from UID 1000, stop the proxy, back up `./data`, then run `sudo chown -R 568:568 ./data` on this dedicated directory. This preserves existing routes, CA trust and private file modes. If using supplied TLS files, grant the runtime identity read access to the certificate and key and traversal access to their directory; keep the key private.
+
+Start the service:
 
 ```bash
 docker compose up -d --build
