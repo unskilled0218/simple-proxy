@@ -6,8 +6,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdtemp, rm, readFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createApp } from '../server.js';
-import { openRoutes } from '../routes.js';
+import { createApp } from '../src/server.js';
+import { openRoutes } from '../src/routes.js';
 
 async function temp(t) { const dir=await mkdtemp(join(tmpdir(),'proxy-test-')); t.after(()=>rm(dir,{recursive:true,force:true})); return dir; }
 async function listen(t,s) { await new Promise(resolve=>s.listen(0,'127.0.0.1',resolve)); t.after(()=>new Promise(resolve=>s.close(resolve))); return s.address().port; }

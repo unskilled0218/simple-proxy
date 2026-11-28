@@ -14,7 +14,7 @@ try {
       if(url.pathname!=='/api/proxies') {
         const file={'/':'index.html','/ui.css':'ui.css','/ui.js':'ui.js'}[url.pathname];
         if(!file)return route.fulfill({status:404});
-        return route.fulfill({body:await readFile(new URL('../public/'+file,import.meta.url)),contentType:{'index.html':'text/html','ui.css':'text/css','ui.js':'text/javascript'}[file]});
+        return route.fulfill({body:await readFile(new URL('../src/public/'+file,import.meta.url)),contentType:{'index.html':'text/html','ui.css':'text/css','ui.js':'text/javascript'}[file]});
       }
       if(req.method()==='GET') {
         if(!listFailed){listFailed=true;return route.fulfill({status:503});}

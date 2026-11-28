@@ -1,5 +1,4 @@
 **
 !package*.json
-!*.js
-!public
-!public/**
+!src
+!src/**
