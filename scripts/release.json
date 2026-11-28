@@ -5,6 +5,6 @@
   "image": "git.l.an/dev/simple-proxy",
   "username": "dev",
   "token_file": "~/.config/token/git",
-  "notes": "docs/releases/0.5.0.md",
+  "notes": "docs/releases/0.5.1.md",
   "platforms": ["linux/amd64", "linux/arm64"]
 }

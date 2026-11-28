@@ -25,6 +25,8 @@ Choose **Edit** beside a route to change its name, IP or port, then **Save chang
 
 The dashboard lists routes alphabetically. Type part of a route name, target IP or port into the search field; clear it to restore the full list. For a WebSocket upstream, connect to `wss://<route>.<domain>/<path>` using the service's WebSocket path. TLS terminates at the proxy, and the upstream must accept a plain WebSocket upgrade on the configured port.
 
+Upstreams receive the route's public `Host` and `X-Forwarded-Proto: https`, including on WebSocket upgrades. For Gitea behind `git.l.an`, set its public `ROOT_URL` to `https://git.l.an/` and keep its upstream on HTTP. After upgrading the proxy, visit `https://git.l.an/`, check that the site URL warning is gone, and verify that a repository's HTTPS clone URL starts with `https://git.l.an/`. The TrueNAS app button may still open the direct HTTP address.
+
 ## Trust the local CA
 
 When running outside Compose, a relative `DATA_DIR` is resolved from the process working directory. Start from the same directory on restart to reuse the same store.

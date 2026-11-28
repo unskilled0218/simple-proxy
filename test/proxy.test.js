@@ -42,20 +42,24 @@ test('trusted HTTPS dashboard and host routing',async t=>{
   assert.equal((await request('admin','/api/proxies',undefined,{authorization:''}))[0],401);
   assert.equal((await request('admin','/api/proxies',{}, {origin:'https://photos.example.test'}))[0],403);
   for (const name of ['photos','music']) {
-    const upstream=http.createServer((req,res)=>res.end(name+req.url));
+    const publicOrigin=req=>`${req.headers['x-forwarded-proto']}://${req.headers.host}`;
+    const upstream=http.createServer((req,res)=>res.end(req.url==='/origin' ? publicOrigin(req) : name+req.url));
     const ws=new WebSocketServer({server:upstream,path:'/events'});
-    ws.on('connection',peer=>peer.on('message',data=>peer.send(`${name}:${data}`)));
+    ws.on('connection',(peer,req)=>peer.on('message',data=>peer.send(`${publicOrigin(req)}:${data}`)));
     const targetPort=await listen(t,upstream);
     assert.equal((await request('admin','/api/proxies',{name,ip:'127.0.0.1',port:targetPort}))[0],201);
     assert.deepEqual(await request(name,'/api/proxies?q=1'),[200,name+'/api/proxies?q=1']);
+    for (const headers of [{},{'x-forwarded-proto':'http'}]) {
+      assert.deepEqual(await request(name,'/origin',undefined,headers),[200,`https://${name}.example.test`]);
+    }
   }
   const host='photos.example.test';
-  const client=new WebSocket(`wss://127.0.0.1:${port}/events`,{servername:host,ca,headers:{host},handshakeTimeout:5000});
+  const client=new WebSocket(`wss://127.0.0.1:${port}/events`,{servername:host,ca,headers:{host,'x-forwarded-proto':'http'},handshakeTimeout:5000});
   try {
     await once(client,'open');
     const reply=once(client,'message',{signal:AbortSignal.timeout(5000)});
     client.send('hello');
-    assert.equal(String((await reply)[0]),'photos:hello');
+    assert.equal(String((await reply)[0]),`https://${host}:hello`);
   } finally { client.terminate(); }
   assert.equal((await request('unknown','/'))[0],404);
   assert.equal((await request('admin','/api/proxies',{name:'offline',ip:'127.0.0.1',port:1}))[0],201);

@@ -12,7 +12,7 @@ export async function createApp(env) {
   const routes = await openRoutes(env.DATA_DIR || '/data', env.ALLOWED_NETWORKS || '');
   const {tls,refresh,publicCA} = await certificates(env,domain);
   const admin = dashboard(domain, env.ADMIN_PASSWORD, routes, publicCA);
-  const proxy = createProxyServer({ changeOrigin: true, proxyTimeout: 30000, upgradeTimeout: 10000 });
+  const proxy = createProxyServer({ changeOrigin: false, headers: { 'x-forwarded-proto': 'https' }, proxyTimeout: 30000, upgradeTimeout: 10000 });
   function host(req) { return (req.headers.host || '').toLowerCase().replace(/:443$/, ''); }
   function target(req) {
     const hostname = host(req);

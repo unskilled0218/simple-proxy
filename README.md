@@ -26,4 +26,4 @@ From a client that uses it for DNS, run `nslookup photos.home.lan`. With the exa
 
 ## Release
 
-Version 0.5.0 lists proxies alphabetically and lets you search by name, IP or port. Routes also forward WebSocket connections. See the [release notes](docs/releases/0.5.0.md) and [release workflow](docs/release.md).
+Version 0.5.1 forwards the public hostname and HTTPS scheme to upstream services. See the [release notes](docs/releases/0.5.1.md) and [release workflow](docs/release.md).
