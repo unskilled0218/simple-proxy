@@ -9,4 +9,6 @@ Adopt the Bash release entry point and helpers from `release-template` commit `f
 
 ## Verification
 
+Ignore local transaction state and locks. Test that `VERSION`, npm metadata, and the committed notes identify the same release.
+
 Run local validation, fake-service publication tests, and the existing proxy tests. Verify that the fixture publishes one AMD64/ARM64 image under both version and latest tags and creates the matching Gitea release. Leave real publication to the release command from clean, pushed main.
