@@ -10,6 +10,8 @@ Build the multi-proxy dashboard in [approved design v3](2-design.md). A short na
 
 ## Implementation
 
+Use a separate production Compose file. Protect all dashboard resources with HTTP Basic authentication over TLS and check the exact Origin on every write. Document the wildcard `address` entry in Pi-hole's `misc.dnsmasq_lines`; merge it with existing entries. No live DNS change is required during development.
+
 1. Add a Node service and static dashboard to the existing Compose project. Configure the fixed domain once. Reserve `admin.<fixed-domain>` for the dashboard and its API. Document the wildcard DNS record pointing to the proxy and the trusted wildcard certificate covering these hosts. Mount the certificate and key read-only, publish HTTPS on port 443, and persist route data in a named volume. The runtime needs no Docker socket.
 2. Add a route store keyed by lowercase name. Validate a single DNS label (1–63 characters, no leading or trailing hyphen), a literal IPv4 or IPv6 address, and an integer port from 1 to 65535. Reject the reserved name and duplicates. Serialize writes and atomically replace the data file; load it before accepting traffic. Report success only after the mapping is durable and active.
 3. On the management host, serve `GET /api/proxies` and `POST /api/proxies`. Return the fixed domain with the list so the form and server derive identical URLs. Return field-specific validation errors and a conflict for duplicate names. Restrict management to trusted operators and check the exact management origin on writes. Limit upstream destinations to operator-approved networks.
