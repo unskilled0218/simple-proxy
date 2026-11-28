@@ -8,5 +8,7 @@
   {"date":"2026-11-28","mode":"Health Dashboard","score":100,"findings":{"critical":0,"warning":0,"suggestion":1},"scope":"007-release-template-update plan"},
   {"date":"2026-11-28","mode":"Health Dashboard","score":100,"findings":{"critical":0,"warning":0,"suggestion":0},"scope":"007-release-template-update branch"},
   {"date":"2026-11-28","mode":"Health Dashboard","score":100,"findings":{"critical":0,"warning":0,"suggestion":1},"scope":"008-prepare-mounts plan"},
-  {"date":"2026-11-28","mode":"Health Dashboard","score":100,"findings":{"critical":0,"warning":0,"suggestion":1},"scope":"008-prepare-mounts branch"}
+  {"date":"2026-11-28","mode":"Health Dashboard","score":100,"findings":{"critical":0,"warning":0,"suggestion":1},"scope":"008-prepare-mounts branch"},
+  {"date":"2026-11-28","mode":"Health Dashboard","score":100,"findings":{"critical":0,"warning":0,"suggestion":1},"scope":"009-compose-init plan"},
+  {"date":"2026-11-28","mode":"Health Dashboard","score":99,"findings":{"critical":0,"warning":1,"suggestion":1},"scope":"009-compose-init branch"}
 ]
