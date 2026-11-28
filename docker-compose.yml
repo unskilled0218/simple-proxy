@@ -6,9 +6,9 @@ services:
     ports:
       - "443:8443"
     environment:
-      BASE_DOMAIN: ${BASE_DOMAIN:?Set BASE_DOMAIN}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD}
-      ALLOWED_NETWORKS: ${ALLOWED_NETWORKS:?Set ALLOWED_NETWORKS}
+      BASE_DOMAIN: "home.lan"
+      ADMIN_PASSWORD: "" # Set locally before starting the service.
+      ALLOWED_NETWORKS: "192.168.0.0/24"
     volumes:
       - ./tls:/tls:ro
       - ./data:/data
