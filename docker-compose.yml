@@ -1,7 +1,7 @@
 name: simple-proxy-runtime
 services:
   proxy:
-    build: .
+    image: git.lan/dev/simple-proxy:latest
     user: "568:568"
     restart: unless-stopped
     ports:
