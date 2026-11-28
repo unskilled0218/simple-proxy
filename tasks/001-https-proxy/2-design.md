@@ -6,7 +6,7 @@
 
 ## Review
 
-Draft v3. [Editable Penpot page: simple-proxy / 001-https-proxy](https://penpot.lan/#/workspace?file-id=6705e17a-cba2-80cb-8009-036b894a4b74&page-id=8f5e16a6-c07a-8069-8009-036bb25143a8). The local SVGs reproduce the board layouts; Penpot's native export returned HTTP 500.
+Approved v3. The user approved the list-first flow, three-field form, and fixed-domain previews at commit `5369858`. [Editable Penpot page: simple-proxy / 001-https-proxy](https://penpot.lan/#/workspace?file-id=6705e17a-cba2-80cb-8009-036b894a4b74&page-id=8f5e16a6-c07a-8069-8009-036bb25143a8). The local SVGs reproduce the board layouts; Penpot's native export returned HTTP 500.
 
 Name is one short DNS label, such as `photos`. All proxies share one fixed deployment domain. The form previews the derived HTTPS URL beneath Name; `example.test` is illustrative.
 
