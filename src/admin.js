@@ -16,7 +16,7 @@ async function body(req) {
   try { return JSON.parse(Buffer.concat(chunks).toString()); } catch { throw failure(400, 'Expected JSON.'); }
 }
 
-export function dashboard(domain, password, routes) {
+export function dashboard(domain, password, routes, publicCA) {
   const expected = digest('Basic ' + Buffer.from(`admin:${password}`).toString('base64'));
   return async function handle(req, res) {
     res.setHeader('cache-control','no-store');
@@ -26,10 +26,14 @@ export function dashboard(domain, password, routes) {
       return json(res,401,{ message:'Authentication required.' });
     }
     try {
+      if (req.url === '/ca.crt' && req.method === 'GET' && publicCA) {
+        res.writeHead(200,{'content-type':'application/x-pem-file','content-disposition':'attachment; filename="ca.crt"'});
+        return res.end(publicCA);
+      }
       const asset = assets.get(req.url);
       if (req.method === 'GET' && asset) { res.writeHead(200, { 'content-type': asset.type+'; charset=utf-8' }); return res.end(asset.body); }
       if (req.url !== '/api/proxies') throw failure(404,'Not found.');
-      if (req.method === 'GET') return json(res,200,{ domain, routes: routes.list() });
+      if (req.method === 'GET') return json(res,200,{ domain, routes: routes.list(), hasLocalCA:Boolean(publicCA) });
       if (req.method !== 'POST') throw failure(405,'Method not allowed.');
       if (req.headers.origin !== `https://admin.${domain}`) throw failure(403,'Invalid origin.');
       if (req.headers['content-type']?.split(';')[0] !== 'application/json') throw failure(415,'Expected JSON.');

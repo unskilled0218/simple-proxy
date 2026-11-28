@@ -13,6 +13,7 @@ async function load() {
     const response = await fetch('/api/proxies');
     if (!response.ok) throw Error();
     const data = await response.json(); domain=data.domain;
+    $('downloadCA').hidden=!data.hasLocalCA;
     for (const r of data.routes) {
       const row=document.createElement('li'), link=document.createElement('a'), detail=document.createElement('small');
       link.textContent=hostname(r.name); link.href=`https://${hostname(r.name)}`; detail.textContent=addr(r);

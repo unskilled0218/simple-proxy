@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Simple Proxy</title><link rel="stylesheet" href="/ui.css"><script type="module" src="/ui.js"></script></head>
 <body><main><header>SIMPLE PROXY</header>
-<section id="home"><h1 tabindex="-1">Proxies</h1><button id="add" disabled>Add proxy</button><p id="listStatus" role="status">Loading proxies…</p><button id="retry" hidden>Retry</button><ul id="list"></ul></section>
+<section id="home"><h1 tabindex="-1">Proxies</h1><button id="add" disabled>Add proxy</button> <a class="button" id="downloadCA" href="/ca.crt" download="ca.crt" hidden>Download CA certificate</a><p id="listStatus" role="status">Loading proxies…</p><button id="retry" hidden>Retry</button><ul id="list"></ul></section>
 <section id="create" hidden><h1 tabindex="-1">Create HTTPS proxy</h1><p>Route a hostname to your service.</p>
 <form id="form" novalidate><label for="name">Name</label><input id="name" required aria-describedby="preview nameError" autocapitalize="none" spellcheck="false"><small id="preview"></small><span id="nameError"></span>
 <label for="ip">Target IP address</label><input id="ip" required aria-describedby="ipError"><span id="ipError"></span>

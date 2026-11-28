@@ -6,7 +6,7 @@
 
 ## Usage
 
-Follow [deployment setup](docs/deployment.md) to configure one domain and certificate. Open `https://admin.<domain>`, choose **Add proxy**, and enter a short name, target IP, and port. Open the service directly from the list. Routes survive restarts.
+Configure the domain and password, start the service, and [trust the generated CA](docs/deployment.md#trust-the-local-ca). Open `https://admin.<domain>`, choose **Add proxy**, and enter a short name, target IP, and port. Open the service directly from the list. Routes survive restarts.
 
 For development, use Node 24 or newer and OpenSSL. Run `npm ci` and `npm test`.
 
@@ -26,4 +26,4 @@ From a client that uses it for DNS, run `nslookup photos.home.lan`. With the exa
 
 ## Release
 
-Version 0.2.0 adds the [container release workflow](docs/release.md). See the [release notes](docs/releases/0.2.0.md).
+Version 0.3.0 adds automatic TLS setup. See the [release notes](docs/releases/0.3.0.md) and [release workflow](docs/release.md).
