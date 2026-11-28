@@ -10,4 +10,5 @@
 <rect x="72" y="416" width="616" height="44" rx="6" fill="white" stroke="#657D73"/>
 <rect x="72" y="522" width="170" height="46" rx="6" fill="#146451" stroke="none"/>
 <text x="88" y="550" font-family="sans-serif" font-size="16" fill="white">Create proxy</text>
+<text x="72" y="295" font-family="sans-serif" font-size="14" fill="#40564E">Domain: example.test</text>
 </svg>
