@@ -17,6 +17,8 @@ Only configure trusted HTTP upstreams within the allowed CIDRs. The container mu
 
 ## Trust the local CA
 
+When running outside Compose, a relative `DATA_DIR` is resolved from the process working directory. Start from the same directory on restart to reuse the same store.
+
 On first startup the proxy creates a private CA in `./data/tls/authority/`. Copy **only `ca.crt`** from that directory to your first client over a trusted channel. Install it as a trusted root before entering the dashboard password. The admin dashboard also offers **Download CA certificate** for distribution to other clients.
 
 On the trusted proxy host, obtain the fingerprint:
@@ -28,3 +30,4 @@ openssl x509 -in ./data/tls/authority/ca.crt -noout -fingerprint -sha256
 On the client, run `openssl x509 -in ca.crt -noout -fingerprint -sha256` on the downloaded file. Install it only if the fingerprints match. Protect backups of `./data`; deleting it loses both routes and trust. Keep `ca.key` private.
 
 The server certificate covers the base domain and its immediate subdomains. On startup and daily thereafter, the proxy checks for expiry and renews within 30 days. Changing `BASE_DOMAIN` and restarting issues a new server certificate under the same CA. Plan root replacement before its ten-year expiry. Installations supplying both `tls/fullchain.pem` and `tls/privkey.pem` continue to manage their own trust and renewal.
+During the managed CA rotation window (30 or fewer whole days left), the proxy logs a warning and can restart with its existing valid, matching certificate. Rotate the CA before the CA or server certificate expires, or before changing domains: the proxy will not issue a replacement in that window.

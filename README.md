@@ -26,4 +26,4 @@ From a client that uses it for DNS, run `nslookup photos.home.lan`. With the exa
 
 ## Release
 
-Version 0.3.0 adds automatic TLS setup. See the [release notes](docs/releases/0.3.0.md) and [release workflow](docs/release.md).
+Version 0.3.1 fixes managed TLS startup. See the [release notes](docs/releases/0.3.1.md) and [release workflow](docs/release.md).

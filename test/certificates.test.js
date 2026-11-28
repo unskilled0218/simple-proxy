@@ -3,10 +3,30 @@ import assert from 'node:assert/strict';
 import { X509Certificate } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
+import { execFileSync } from 'node:child_process';
 import https from 'node:https';
 import { certificates } from '../src/certificates.js';
 import { createApp } from '../src/server.js';
+
+test('relative store supports first issuance and restart during CA rotation', async t => {
+  const dir = await mkdtemp(join(tmpdir(),'simple-ca-'));
+  t.after(()=>rm(dir,{recursive:true,force:true}));
+  const env = { DATA_DIR:relative(process.cwd(),dir) };
+  const first = await certificates(env,'home.lan');
+  // Preserve the issuer identity but shorten its lifetime independently of the leaf.
+  function setAuthorityLifetime(days) {
+    execFileSync('openssl',['req','-x509','-key','ca.key','-days',String(days),'-subj','/CN=Simple Proxy Local CA','-addext','basicConstraints=critical,CA:TRUE,pathlen:0','-out','ca.crt'],{cwd:join(dir,'tls/authority')});
+  }
+  setAuthorityLifetime(20);
+  const restarted = await certificates(env,'home.lan');
+  assert.deepEqual(restarted.tls,first.tls);
+  await assert.rejects(certificates(env,'other.lan'),/before issuing/);
+  await assert.rejects(restarted.refresh(Date.parse(new X509Certificate(restarted.publicCA).validTo)),/outside its validity period/);
+  setAuthorityLifetime(370);
+  const longerCA = await certificates(env,'home.lan');
+  await assert.rejects(longerCA.refresh(Date.parse(new X509Certificate(first.tls.cert).validTo)),/before issuing/);
+});
 
 test('managed CA persists across renewal and domain changes, and only its public certificate is downloadable', async t => {
   const dir = await mkdtemp(join(tmpdir(),'simple-ca-'));

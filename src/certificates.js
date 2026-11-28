@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createPrivateKey, randomBytes, X509Certificate } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 const run = promisify(execFile);
 const day = 86400000;
@@ -51,18 +51,24 @@ export async function certificates(env, domain) {
     if (!cert || !key) throw Error('Supply both TLS certificate and key');
     return { tls:{cert,key} };
   }
-  const dir = join(env.DATA_DIR || '/data','tls');
+  const dir = resolve(env.DATA_DIR || '/data','tls');
   await mkdir(dir,{recursive:true,mode:0o700});
   const ca = await authority(dir);
   async function refresh(now = Date.now()) {
-    const days = Math.min(365,Math.floor((Date.parse(ca.cert.validTo)-now)/day));
-    if (days <= 30) throw Error('TLS authority expires soon; arrange CA rotation');
+    const remaining = Date.parse(ca.cert.validTo)-now;
+    if (remaining <= 0 || now < Date.parse(ca.cert.validFrom)) throw Error('TLS authority is outside its validity period');
+    const days = Math.min(365,Math.floor(remaining/day));
+    const rotate = days <= 30;
     const saved = await optional(join(dir,'server.json'));
     if (saved) {
       const tls = JSON.parse(saved), leaf = new X509Certificate(tls.cert);
       if (!leaf.verify(ca.cert.publicKey) || !leaf.checkPrivateKey(createPrivateKey(tls.key))) throw Error('Invalid saved TLS certificate');
-      if (leaf.subjectAltName === `DNS:${domain}, DNS:*.${domain}` && Date.parse(leaf.validTo) > now+30*day) return tls;
+      if (leaf.subjectAltName === `DNS:${domain}, DNS:*.${domain}` && Date.parse(leaf.validFrom) <= now && Date.parse(leaf.validTo) > now + (rotate ? 0 : 30*day)) {
+        if (rotate) console.warn('TLS authority expires soon; arrange CA rotation');
+        return tls;
+      }
     }
+    if (rotate) throw Error('TLS authority expires soon; rotate it before issuing a server certificate');
     return issue(dir,domain,ca,days);
   }
   return { tls:await refresh(), refresh, publicCA:ca.cert.toString() };
