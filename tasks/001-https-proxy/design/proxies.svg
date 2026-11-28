@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 570" font-family="sans-serif" fill="#142E28" role="img" aria-label="Proxies home page with three configured services">
+  <rect width="760" height="570" fill="#F4F7F6"/>
+  <text x="72" y="52" fill="#146451">SIMPLE PROXY</text><text x="72" y="124" font-size="36">Proxies</text>
+  <rect x="72" y="154" width="144" height="46" rx="6" fill="#146451"/><text x="88" y="182" fill="white">Add proxy</text>
+  <g fill="white"><rect x="72" y="230" width="616" height="80" rx="6"/><rect x="72" y="324" width="616" height="80" rx="6"/><rect x="72" y="418" width="616" height="80" rx="6"/></g>
+  <g fill="#146451" font-size="20" text-decoration="underline"><text x="88" y="262">photos.example.test</text><text x="88" y="356">music.example.test</text><text x="88" y="450">wiki.example.test</text></g>
+  <text x="88" y="290">192.0.2.10:8080</text><text x="88" y="384">192.0.2.11:3000</text><text x="88" y="478">192.0.2.12:8000</text>
+</svg>

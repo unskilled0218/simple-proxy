@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="680" viewBox="0 0 760 680"><rect width="100%" height="100%" fill="#F4F7F6"/>
+<text x="72" y="52" font-family="sans-serif" font-size="16" fill="#146451">SIMPLE PROXY</text>
+<text x="72" y="132" font-family="sans-serif" font-size="36" fill="#142E28">Create HTTPS proxy</text>
+<text x="72" y="176" font-family="sans-serif" font-size="16" fill="#142E28">Route a hostname to your service.</text>
+<text x="72" y="226" font-family="sans-serif" font-size="16" fill="#142E28">Name</text>
+<rect x="72" y="236" width="616" height="44" rx="6" fill="white" stroke="#657D73"/>
+<text x="84" y="263" font-family="sans-serif" font-size="16" fill="#142E28">photos.example.test</text>
+<text x="72" y="316" font-family="sans-serif" font-size="16" fill="#142E28">Target IP address</text>
+<rect x="72" y="326" width="616" height="44" rx="6" fill="white" stroke="#657D73"/>
+<text x="84" y="353" font-family="sans-serif" font-size="16" fill="#142E28">192.0.2.10</text>
+<text x="72" y="406" font-family="sans-serif" font-size="16" fill="#142E28">Port</text>
+<rect x="72" y="416" width="616" height="44" rx="6" fill="white" stroke="#657D73"/>
+<text x="84" y="443" font-family="sans-serif" font-size="16" fill="#142E28">8080</text>
+<rect x="72" y="522" width="170" height="46" rx="6" fill="#495B54" stroke="none"/>
+<text x="88" y="550" font-family="sans-serif" font-size="16" fill="white">Creating…</text>
+</svg>

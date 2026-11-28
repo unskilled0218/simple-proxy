@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="680" viewBox="0 0 760 680"><rect width="100%" height="100%" fill="#F4F7F6"/>
+<text x="72" y="52" font-family="sans-serif" font-size="16" fill="#146451">SIMPLE PROXY</text>
+<text x="72" y="132" font-family="sans-serif" font-size="36" fill="#142E28">Proxy ready</text>
+<text x="72" y="176" font-family="sans-serif" font-size="16" fill="#142E28">Your service is available at:</text>
+<text x="72" y="250" font-family="sans-serif" font-size="24" fill="#146451">https://photos.example.test</text>
+<text x="72" y="292" font-family="sans-serif" font-size="16" fill="#142E28">Target: 192.0.2.10:8080</text>
+<rect x="72" y="350" width="170" height="46" rx="6" fill="#146451" stroke="none"/>
+<text x="88" y="378" font-family="sans-serif" font-size="16" fill="white">Open service</text>
+<text x="72" y="439" font-family="sans-serif" font-size="16" fill="#146451" text-decoration="underline">Back to proxies</text>
+</svg>
