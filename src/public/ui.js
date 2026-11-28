@@ -8,22 +8,35 @@ function show(id) {
 }
 const hostname = name => `${name}.${domain}`;
 const addr = r => `${r.ip.includes(':') ? '['+r.ip+']' : r.ip}:${r.port}`;
+function filterList() {
+  const query=$('search').value.trim().toLowerCase();
+  const rows=$('list').children;
+  let visible=0;
+  for (const row of rows) {
+    row.hidden=!row.dataset.search.includes(query);
+    if (!row.hidden) visible++;
+  }
+  $('listStatus').textContent=!rows.length ? 'No proxies yet. Add your first proxy.' : !visible ? 'No matching proxies.' : '';
+}
+$('search').oninput=filterList;
 async function load() {
+  $('search').disabled=true;
   show('home'); $('list').replaceChildren(); $('listStatus').textContent='Loading proxies…'; $('retry').hidden=true; $('add').disabled=true;
   try {
     const response = await fetch('/api/proxies');
     if (!response.ok) throw Error();
     const data = await response.json(); domain=data.domain;
     $('downloadCA').hidden=!data.hasLocalCA;
-    for (const r of data.routes) {
+    for (const r of data.routes.sort((a,b)=>a.name.localeCompare(b.name,'en'))) {
       const row=document.createElement('li'), link=document.createElement('a'), detail=document.createElement('small');
+      row.dataset.search=`${r.name} ${r.ip} ${r.port}`.toLowerCase();
       link.textContent=hostname(r.name); link.href=`https://${hostname(r.name)}`; detail.textContent=addr(r);
       const edit=document.createElement('button'), remove=document.createElement('button');
       edit.textContent='Edit'; edit.setAttribute('aria-label',`Edit ${hostname(r.name)}`); edit.onclick=()=>openForm(r);
       remove.textContent='Remove'; remove.setAttribute('aria-label',`Remove ${hostname(r.name)}`); remove.onclick=()=>removeRoute(r);
       row.append(link,detail,edit,' ',remove); $('list').append(row);
     }
-    $('listStatus').textContent=data.routes.length ? '' : 'No proxies yet. Add your first proxy.'; $('add').disabled=false;
+    filterList(); $('search').disabled=false; $('add').disabled=false;
   } catch { $('listStatus').textContent='Could not load proxies.'; $('retry').hidden=false; }
 }
 function preview() { $('preview').textContent=$('name').value ? `https://${hostname($('name').value.toLowerCase())}` : `Domain: ${domain}`; }

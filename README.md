@@ -26,4 +26,4 @@ From a client that uses it for DNS, run `nslookup photos.home.lan`. With the exa
 
 ## Release
 
-Version 0.4.0 adds **Edit** and **Remove** actions to the proxy dashboard. See the [release notes](docs/releases/0.4.0.md) and [release workflow](docs/release.md).
+Version 0.5.0 lists proxies alphabetically and lets you search by name, IP or port. Routes also forward WebSocket connections. See the [release notes](docs/releases/0.5.0.md) and [release workflow](docs/release.md).

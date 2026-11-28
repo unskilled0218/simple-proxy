@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import https from 'node:https';
+import { once } from 'node:events';
+import WebSocket, { WebSocketServer } from 'ws';
 import { execFileSync } from 'node:child_process';
 import { mkdtemp, rm, readFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -41,13 +43,20 @@ test('trusted HTTPS dashboard and host routing',async t=>{
   assert.equal((await request('admin','/api/proxies',{}, {origin:'https://photos.example.test'}))[0],403);
   for (const name of ['photos','music']) {
     const upstream=http.createServer((req,res)=>res.end(name+req.url));
-    upstream.on('upgrade',(req,socket)=>socket.end('HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n'));
+    const ws=new WebSocketServer({server:upstream,path:'/events'});
+    ws.on('connection',peer=>peer.on('message',data=>peer.send(`${name}:${data}`)));
     const targetPort=await listen(t,upstream);
     assert.equal((await request('admin','/api/proxies',{name,ip:'127.0.0.1',port:targetPort}))[0],201);
     assert.deepEqual(await request(name,'/api/proxies?q=1'),[200,name+'/api/proxies?q=1']);
   }
   const host='photos.example.test';
-  await new Promise((resolve,reject)=>{ const req=https.get({...options(host),headers:{host,connection:'Upgrade',upgrade:'websocket'}},()=>reject(Error('Upgrade expected')));req.on('upgrade',(res,socket)=>{socket.destroy();resolve();});req.on('error',reject); });
+  const client=new WebSocket(`wss://127.0.0.1:${port}/events`,{servername:host,ca,headers:{host},handshakeTimeout:5000});
+  try {
+    await once(client,'open');
+    const reply=once(client,'message',{signal:AbortSignal.timeout(5000)});
+    client.send('hello');
+    assert.equal(String((await reply)[0]),'photos:hello');
+  } finally { client.terminate(); }
   assert.equal((await request('unknown','/'))[0],404);
   assert.equal((await request('admin','/api/proxies',{name:'offline',ip:'127.0.0.1',port:1}))[0],201);
   assert.equal((await request('offline','/'))[0],502);

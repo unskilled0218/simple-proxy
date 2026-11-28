@@ -50,6 +50,14 @@ try {
     page.once('dialog',dialog=>dialog.dismiss());await remove.click();
     assert.equal(rows.length,1);
     page.once('dialog',dialog=>dialog.accept());await remove.click();await page.getByText('No proxies yet.',{exact:false}).waitFor();
+    rows.push({name:'zebra',ip:'192.0.2.15',port:8080},{name:'alpha',ip:'192.0.2.16',port:8080},{name:'media',ip:'2001:db8::4',port:9000});
+    await page.reload();
+    const search=page.getByRole('searchbox'), matches=page.locator('#list li:visible a');
+    for(const [query,expected] of [['',['alpha','media','zebra']],[' ALP ',['alpha']],['DB8',['media']],['8080',['alpha','zebra']],['missing',[]],['',['alpha','media','zebra']]]) {
+      await search.fill(query);
+      assert.deepEqual(await matches.allTextContents(),expected.map(name=>`${name}.example.test`));
+      if(!expected.length) await page.getByText('No matching proxies.').waitFor();
+    }
     await page.close();console.log(`Passed dashboard flow at ${width}px`);
   }
 } finally {await browser.close();}

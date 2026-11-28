@@ -23,6 +23,8 @@ Only configure trusted HTTP upstreams within the allowed CIDRs. The container mu
 
 Choose **Edit** beside a route to change its name, IP or port, then **Save changes**. Choose **Remove** and confirm the hostname to stop forwarding new requests. Changes survive restart. Removing a route does not stop its upstream service.
 
+The dashboard lists routes alphabetically. Type part of a route name, target IP or port into the search field; clear it to restore the full list. For a WebSocket upstream, connect to `wss://<route>.<domain>/<path>` using the service's WebSocket path. TLS terminates at the proxy, and the upstream must accept a plain WebSocket upgrade on the configured port.
+
 ## Trust the local CA
 
 When running outside Compose, a relative `DATA_DIR` is resolved from the process working directory. Start from the same directory on restart to reuse the same store.
