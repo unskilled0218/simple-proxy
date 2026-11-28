@@ -1,12 +1,15 @@
 # Branch review
 
-**Mode:** Health Dashboard. **Scope:** `main...7aaec60`. **Composite:** 100/100 (PR 100, architecture 100, debt 100, tests 100).
+**Mode:** Health Dashboard. **Scope:** `main...005f5a1`. **Composite:** 100/100 rounded (PR 100, architecture 100, debt 99, tests 100). No blocking findings.
 
 ```mermaid
 graph LR
-  Compose --> Image --> Data[(Persistent data)]
+  Compose[Compose service user] --> Process[Proxy process]
+  Process --> Data[(Host data directory)]
 ```
 
-No blocking findings or recommended changes. The Dockerfile sets both numeric IDs, gives the runtime identity access to `/data`, and leaves application files owned by the build user. Compose inherits the image default. The deployment guide covers the host directory that masks image ownership in a bind-mounted deployment, migration from UID 1000, and supplied-key access. Release metadata is synchronized.
+**Suggestion · R3 · The implementation summary describes the superseded image.** Symptom: `5-implemented.md:3` says the image sets `USER 568:568`; the Dockerfile uses `USER node` and `docker-compose.yml:5` selects the effective identity. Source: *The Pragmatic Programmer* — duplicated knowledge. Consequence: someone following the handoff could run the image directly and expect the Compose identity. Remedy: label the original result as historical and identify the Compose setting as the final source of truth.
 
-The container persistence check verified both effective IDs, a route, and the CA fingerprint across container replacement. The four Node tests, six release checks and release validation passed. The container check used a fresh named volume; migration of an existing host bind mount was documented but not exercised.
+**Plan alignment:** The later user instruction supersedes step 1 of `3-plan.md`. The service user is editable without rebuilding the image. The deployment instructions derive ownership from the resolved Compose config and cover migration and supplied keys. No design file applies.
+
+**Verification:** `docker compose config` resolved `568:568`. Local release validation and six Python release/interface checks passed. The final image was previously exercised under `568:568` and `1234:2345`; both wrote a route and generated a CA. The earlier replacement-container test used the superseded image. Neither that test nor a host bind-mount migration was rerun for this review.
