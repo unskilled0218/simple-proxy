@@ -7,7 +7,14 @@
 
 In `docker-compose.yml`, set `services.proxy.environment.ADMIN_PASSWORD` to a strong local password. Keep the password out of version control. Adjust `BASE_DOMAIN` (`home.lan`) and `ALLOWED_NETWORKS` (`192.168.0.0/24`) for your LAN.
 
-The image runs as UID 568 and GID 568. For a fresh deployment, create the host directory with `sudo install -d -m 0700 -o 568 -g 568 ./data`. For an upgrade from UID 1000, stop the proxy, back up `./data`, then run `sudo chown -R 568:568 ./data` on this dedicated directory. This preserves existing routes, CA trust and private file modes. If using supplied TLS files, grant the runtime identity read access to the certificate and key and traversal access to their directory; keep the key private.
+Set `services.proxy.user` in `docker-compose.yml` to the numeric `UID:GID` that should own the proxy data. For a fresh deployment, create the bind mount using those IDs:
+
+```bash
+proxy_user=$(docker compose config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["services"]["proxy"]["user"])')
+sudo install -d -m 0700 -o "${proxy_user%:*}" -g "${proxy_user#*:}" ./data
+```
+
+If changing the user on an existing deployment, stop the proxy and back up `./data`. Set `proxy_user` from the updated configuration as above, then run `sudo chown -R "$proxy_user" ./data` on this dedicated directory. Keep private file modes intact. If supplying TLS files, give the configured user read access to both files and traversal access to their directory.
 
 Start the service:
 

@@ -2,6 +2,7 @@ name: simple-proxy-runtime
 services:
   proxy:
     build: .
+    user: "568:568"
     restart: unless-stopped
     ports:
       - "443:8443"
