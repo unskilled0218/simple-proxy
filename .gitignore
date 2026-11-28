@@ -1,4 +1,8 @@
 node_modules/
+__pycache__/
+.release-template/
+.template-transaction/
+.template-operation.lock
 .env
 tls/
 data/

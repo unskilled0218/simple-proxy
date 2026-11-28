@@ -2,6 +2,7 @@
 
 - [Usage](#usage)
 - [Pi-hole DNS](#pi-hole-dns)
+- [Release](#release)
 
 ## Usage
 
@@ -22,3 +23,7 @@ dnsmasq_lines = [
 ```
 
 From a client that uses it for DNS, run `nslookup photos.home.lan`. With the example above, it should resolve to `192.168.0.5`.
+
+## Release
+
+Version 0.2.0 adds the [container release workflow](docs/release.md). See the [release notes](docs/releases/0.2.0.md).
