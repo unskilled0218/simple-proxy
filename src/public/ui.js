@@ -1,6 +1,7 @@
 const $ = id => document.getElementById(id);
 const fields = ['name','ip','port'];
-let domain;
+let domain, editing;
+const saveLabel = () => editing ? 'Save changes' : 'Create proxy';
 function show(id) {
   for (const page of ['home','create','ready']) $(page).hidden = page !== id;
   $(id).querySelector('h1').focus();
@@ -17,29 +18,53 @@ async function load() {
     for (const r of data.routes) {
       const row=document.createElement('li'), link=document.createElement('a'), detail=document.createElement('small');
       link.textContent=hostname(r.name); link.href=`https://${hostname(r.name)}`; detail.textContent=addr(r);
-      row.append(link,detail); $('list').append(row);
+      const edit=document.createElement('button'), remove=document.createElement('button');
+      edit.textContent='Edit'; edit.setAttribute('aria-label',`Edit ${hostname(r.name)}`); edit.onclick=()=>openForm(r);
+      remove.textContent='Remove'; remove.setAttribute('aria-label',`Remove ${hostname(r.name)}`); remove.onclick=()=>removeRoute(r);
+      row.append(link,detail,edit,' ',remove); $('list').append(row);
     }
     $('listStatus').textContent=data.routes.length ? '' : 'No proxies yet. Add your first proxy.'; $('add').disabled=false;
   } catch { $('listStatus').textContent='Could not load proxies.'; $('retry').hidden=false; }
 }
 function preview() { $('preview').textContent=$('name').value ? `https://${hostname($('name').value.toLowerCase())}` : `Domain: ${domain}`; }
+async function removeRoute(r) {
+  if (!window.confirm(`Remove ${hostname(r.name)}? New requests to this hostname will no longer be forwarded.`)) return;
+  const buttons=[$('add'),...$('list').querySelectorAll('button')];
+  for (const button of buttons) button.disabled=true;
+  try {
+    const response=await fetch(`/api/proxies/${r.name}`,{method:'DELETE'});
+    if (!response.ok) throw Error();
+    await load();
+  } catch {
+    $('listStatus').textContent=`Could not remove ${hostname(r.name)}. Refresh the list and try again.`;
+    $('retry').hidden=false;
+    for (const button of buttons) button.disabled=false;
+  }
+}
 function clearErrors() {
   for (const key of fields) { $(key+'Error').textContent=''; $(key).removeAttribute('aria-invalid'); }
-  $('saveStatus').textContent=''; $('save').textContent='Create proxy';
+  $('saveStatus').textContent=''; $('save').textContent=saveLabel();
 }
 function busy(on) { for (const id of [...fields,'save','cancel']) $(id).disabled=on; }
 $('name').oninput=preview;
-$('add').onclick=()=>{ $('form').reset(); clearErrors(); preview(); show('create'); };
+function openForm(route) {
+  editing=route?.name;
+  $('form').reset();
+  if (route) for (const key of fields) $(key).value=route[key];
+  $('create').querySelector('h1').textContent=editing ? 'Edit HTTPS proxy' : 'Create HTTPS proxy';
+  clearErrors(); preview(); show('create');
+}
+$('add').onclick=()=>openForm();
 $('retry').onclick=$('cancel').onclick=$('back').onclick=load;
 $('form').onsubmit=async event=>{
-  event.preventDefault(); clearErrors(); busy(true); $('saveStatus').textContent='Creating…'; $('save').textContent='Creating…';
+  event.preventDefault(); clearErrors(); busy(true); $('saveStatus').textContent=$('save').textContent=editing ? 'Saving…' : 'Creating…';
   const input={ name:$('name').value.trim(), ip:$('ip').value.trim(), port:/^\d+$/.test($('port').value) ? Number($('port').value) : null };
   try {
-    const response=await fetch('/api/proxies',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(input)});
+    const response=await fetch(editing ? `/api/proxies/${editing}` : '/api/proxies',{method:editing ? 'PUT' : 'POST',headers:{'content-type':'application/json'},body:JSON.stringify(input)});
     const result=await response.json(); busy(false); $('saveStatus').textContent='';
     if (!response.ok) {
       if (!fields.includes(result.field)) throw Error();
-      $(result.field+'Error').textContent=result.message; $(result.field).setAttribute('aria-invalid','true'); $(result.field).focus(); $('save').textContent='Create proxy'; return;
+      $(result.field+'Error').textContent=result.message; $(result.field).setAttribute('aria-invalid','true'); $(result.field).focus(); $('save').textContent=saveLabel(); return;
     }
     const url=`https://${hostname(result.name)}`;
     $('address').textContent=url; $('open').href=url; $('target').textContent=`Target: ${addr(result)}`; show('ready');

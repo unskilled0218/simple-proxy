@@ -19,12 +19,12 @@ function allowedNetworks(cidrs) {
 
 export async function openRoutes(dir, cidrs) {
   const allowed = allowedNetworks(cidrs);
-  const routes = new Map();
+  let routes = new Map();
   const file = join(dir, 'routes.json');
-  function validate(input) {
+  function validate(input, original) {
     const name = typeof input?.name === 'string' ? input.name.toLowerCase() : '';
     if (!label.test(name) || name === 'admin') throw failure(400, 'Enter one DNS label other than admin.', 'name');
-    if (routes.has(name)) throw failure(409, 'This name is already in use.', 'name');
+    if (name !== original && routes.has(name)) throw failure(409, 'This name is already in use.', 'name');
     const { ip, port } = input;
     if (typeof ip !== 'string' || ip.includes('%') || !isIP(ip) || !allowed.check(ip, isIP(ip) === 4 ? 'ipv4' : 'ipv6')) throw failure(400, 'Enter an IP in an allowed network.', 'ip');
     if (!Number.isInteger(port) || port < 1 || port > 65535) throw failure(400, 'Enter a port from 1 to 65535.', 'port');
@@ -36,18 +36,31 @@ export async function openRoutes(dir, cidrs) {
   if (!Array.isArray(rows)) throw Error('Invalid route store');
   for (const row of rows) { const r = validate(row); routes.set(r.name, r); }
   let pending = Promise.resolve();
+  function commit(change) {
+    const job = pending.then(async () => {
+      const next = new Map(routes);
+      const result = change(next);
+      await writeFile(file + '.tmp', JSON.stringify([...next.values()]), { mode: 0o600, flush: true });
+      await rename(file + '.tmp', file);
+      routes = next;
+      return result;
+    });
+    pending = job.catch(() => {});
+    return job;
+  }
+  function set(next,input,original) {
+    const route = validate(input,original);
+    if (original && route.name !== original) next.delete(original);
+    next.set(route.name,route);
+    return route;
+  }
+  function requireRoute(name) {
+    if (!routes.has(name)) throw failure(404,'Proxy not found.');
+  }
   return {
     list: () => [...routes.values()], get: name => routes.get(name),
-    add(input) {
-      const job = pending.then(async () => {
-        const r = validate(input);
-        await writeFile(file + '.tmp', JSON.stringify([...routes.values(), r]), { mode: 0o600, flush: true });
-        await rename(file + '.tmp', file);
-        routes.set(r.name, r);
-        return r;
-      });
-      pending = job.catch(() => {});
-      return job;
-    }
+    add: input => commit(next => set(next,input)),
+    edit: (name,input) => commit(next => { requireRoute(name); return set(next,input,name); }),
+    remove: name => commit(next => { requireRoute(name); next.delete(name); })
   };
 }

@@ -21,6 +21,8 @@ Allow TCP 443 from trusted clients. Open `https://admin.home.lan` and sign in as
 
 Only configure trusted HTTP upstreams within the allowed CIDRs. The container must have network access to them. The dashboard password protects administration; each upstream handles its own user authentication. Use a dedicated domain for mutually trusted services. Back up the `routes` volume. Run one writer per volume.
 
+Choose **Edit** beside a route to change its name, IP or port, then **Save changes**. Choose **Remove** and confirm the hostname to stop forwarding new requests. Changes survive restart. Removing a route does not stop its upstream service.
+
 ## Trust the local CA
 
 When running outside Compose, a relative `DATA_DIR` is resolved from the process working directory. Start from the same directory on restart to reuse the same store.

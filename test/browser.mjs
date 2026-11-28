@@ -11,6 +11,12 @@ try {
     await page.route('https://*.example.test/**',async route=>{
       const req=route.request(),url=new URL(req.url());
       if(url.hostname!=='admin.example.test') return route.fulfill({body:'Service opened'});
+      if(url.pathname.startsWith('/api/proxies/')) {
+        const index=rows.findIndex(r=>r.name===url.pathname.split('/').pop());
+        if(index<0) return route.fulfill({status:404});
+        if(req.method()==='DELETE'){rows.splice(index,1);return route.fulfill({status:204});}
+        if(req.method()==='PUT'){rows[index]=req.postDataJSON();return route.fulfill({json:rows[index]});}
+      }
       if(url.pathname!=='/api/proxies') {
         const file={'/':'index.html','/ui.css':'ui.css','/ui.js':'ui.js'}[url.pathname];
         if(!file)return route.fulfill({status:404});
@@ -35,6 +41,15 @@ try {
     await page.locator('#ready h1:focus').waitFor();await page.locator('#back').click();await page.locator('#list a').waitFor();
     await page.locator('#add').click();await page.locator('#name').fill('photos');await page.locator('#save').click();await page.locator('#name:focus').waitFor();
     await page.locator('#cancel').click();await page.locator('#list a').click();assert.equal(page.url(),'https://photos.example.test/');
+    await page.goto('https://admin.example.test');
+    await page.getByRole('button',{name:'Edit photos.example.test'}).click();
+    assert.equal(await page.locator('#port').inputValue(),'8080');
+    await page.locator('#name').fill('album');await page.getByText('Save changes',{exact:true}).click();
+    await page.locator('#back').click();
+    const remove=page.getByRole('button',{name:'Remove album.example.test'});
+    page.once('dialog',dialog=>dialog.dismiss());await remove.click();
+    assert.equal(rows.length,1);
+    page.once('dialog',dialog=>dialog.accept());await remove.click();await page.getByText('No proxies yet.',{exact:false}).waitFor();
     await page.close();console.log(`Passed dashboard flow at ${width}px`);
   }
 } finally {await browser.close();}

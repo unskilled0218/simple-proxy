@@ -21,6 +21,10 @@ test('route creation is unique, persistent, and fails closed on write errors',as
   for(const invalid of [{name:'admin'},{name:'bad.name'},{ip:'invalid'},{ip:'192.0.2.1'},{port:65536}]) await assert.rejects(store.add({...r,name:'test',...invalid}),{status:400});
   await mkdir(join(dir,'routes.json.tmp'));
   await assert.rejects(store.add({...r,name:'other'})); assert.equal(store.get('other'),undefined);
+  await assert.rejects(store.edit('photos',{...r,name:'renamed'}));
+  await assert.rejects(store.remove('photos'));
+  assert.deepEqual(store.list(),restored.list());
+  assert.deepEqual((await openRoutes(dir,networks)).list(),restored.list());
 });
 
 test('trusted HTTPS dashboard and host routing',async t=>{
@@ -29,9 +33,9 @@ test('trusted HTTPS dashboard and host routing',async t=>{
   const port=await listen(t,await createApp({BASE_DOMAIN:'example.test',ADMIN_PASSWORD:'fixture',ALLOWED_NETWORKS:'127.0.0.1/32',DATA_DIR:dir,TLS_CERT:cert,TLS_KEY:key}));
   const ca=await readFile(cert), origin='https://admin.example.test', authorization='Basic '+Buffer.from('admin:fixture').toString('base64');
   const options=host=>({hostname:'127.0.0.1',port,servername:host,ca,agent:false});
-  async function request(name,path,body,extra={}) {
+  async function request(name,path,body,extra={},method=body?'POST':'GET') {
     const host=name+'.example.test';
-    return new Promise((resolve,reject)=>{const req=https.request({...options(host),path,method:body?'POST':'GET',headers:{host,authorization,origin,'content-type':'application/json',...extra}},async res=>{let text='';for await(const piece of res)text+=piece;resolve([res.statusCode,text]);});req.on('error',reject);req.end(body&&JSON.stringify(body));});
+    return new Promise((resolve,reject)=>{const req=https.request({...options(host),path,method,headers:{host,authorization,origin,'content-type':'application/json',...extra}},async res=>{let text='';for await(const piece of res)text+=piece;resolve([res.statusCode,text]);});req.on('error',reject);req.end(body&&JSON.stringify(body));});
   }
   assert.equal((await request('admin','/api/proxies',undefined,{authorization:''}))[0],401);
   assert.equal((await request('admin','/api/proxies',{}, {origin:'https://photos.example.test'}))[0],403);
@@ -47,4 +51,16 @@ test('trusted HTTPS dashboard and host routing',async t=>{
   assert.equal((await request('unknown','/'))[0],404);
   assert.equal((await request('admin','/api/proxies',{name:'offline',ip:'127.0.0.1',port:1}))[0],201);
   assert.equal((await request('offline','/'))[0],502);
+  const path='/api/proxies/photos';
+  const music=JSON.parse((await request('admin','/api/proxies'))[1]).routes.find(r=>r.name==='music');
+  assert.equal((await request('admin',path,music,{},'PUT'))[0],409);
+  assert.equal((await request('admin',path,undefined,{origin:'https://music.example.test'},'DELETE'))[0],403);
+  assert.equal((await request('admin',path,{...music,name:'records'}, {},'PUT'))[0],200);
+  assert.equal((await request('photos','/'))[0],404);
+  assert.deepEqual(await request('records','/'),[200,'music/']);
+  const reopen=()=>openRoutes(dir,'127.0.0.1/32');
+  assert.deepEqual((await reopen()).get('records'),{...music,name:'records'});
+  assert.equal((await request('admin','/api/proxies/records',undefined,{},'DELETE'))[0],204);
+  assert.equal((await request('records','/'))[0],404);
+  assert.equal((await reopen()).get('records'),undefined);
 });

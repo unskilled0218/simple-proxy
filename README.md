@@ -26,4 +26,4 @@ From a client that uses it for DNS, run `nslookup photos.home.lan`. With the exa
 
 ## Release
 
-Version 0.3.5 prepares data and TLS directories during `docker compose up`. See the [release notes](docs/releases/0.3.5.md) and [release workflow](docs/release.md).
+Version 0.4.0 adds **Edit** and **Remove** actions to the proxy dashboard. See the [release notes](docs/releases/0.4.0.md) and [release workflow](docs/release.md).

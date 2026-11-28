@@ -32,11 +32,14 @@ export function dashboard(domain, password, routes, publicCA) {
       }
       const asset = assets.get(req.url);
       if (req.method === 'GET' && asset) { res.writeHead(200, { 'content-type': asset.type+'; charset=utf-8' }); return res.end(asset.body); }
-      if (req.url !== '/api/proxies') throw failure(404,'Not found.');
-      if (req.method === 'GET') return json(res,200,{ domain, routes: routes.list(), hasLocalCA:Boolean(publicCA) });
-      if (req.method !== 'POST') throw failure(405,'Method not allowed.');
+      const member = /^\/api\/proxies\/([a-z0-9-]+)$/.exec(req.url);
+      if (!member && req.url !== '/api/proxies') throw failure(404,'Not found.');
+      if (!member && req.method === 'GET') return json(res,200,{ domain, routes: routes.list(), hasLocalCA:Boolean(publicCA) });
+      if (!(member ? ['PUT','DELETE'] : ['POST']).includes(req.method)) throw failure(405,'Method not allowed.');
       if (req.headers.origin !== `https://admin.${domain}`) throw failure(403,'Invalid origin.');
+      if (req.method === 'DELETE') { await routes.remove(member[1]); res.writeHead(204); return res.end(); }
       if (req.headers['content-type']?.split(';')[0] !== 'application/json') throw failure(415,'Expected JSON.');
+      if (member) return json(res,200,await routes.edit(member[1],await body(req)));
       json(res,201,await routes.add(await body(req)));
     } catch (e) { json(res,e.status || 500,{ message:e.status ? e.message : 'Could not save this proxy.', field:e.field }); }
   };
