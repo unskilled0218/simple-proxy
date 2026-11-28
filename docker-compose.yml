@@ -1,7 +1,7 @@
 name: simple-proxy-runtime
 services:
   proxy:
-    image: &proxy-image git.lan/dev/simple-proxy:latest
+    image: &proxy-image git.l.an/dev/simple-proxy:latest
     user: &proxy-user "${PROXY_USER:-568:568}"
     depends_on:
       prepare-mounts:
