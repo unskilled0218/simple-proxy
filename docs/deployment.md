@@ -7,13 +7,13 @@
 
 In `docker-compose.yml`, set `services.proxy.environment.ADMIN_PASSWORD` to a strong local password. Keep the password out of version control. Adjust `BASE_DOMAIN` (`home.lan`) and `ALLOWED_NETWORKS` (`192.168.0.0/24`) for your LAN.
 
-Set `services.proxy.user` to the numeric `UID:GID` for the proxy. On the Linux Docker host, run:
+On the Linux Docker host, set `PROXY_USER` in `.env` if you want a numeric `UID:GID` other than `568:568`. Compose uses that value for both the proxy process and directory ownership. Start the service:
 
 ```bash
-./scripts/start.sh
+docker compose up -d
 ```
 
-The script reads the resolved Compose user and creates missing `./data` and `./tls` directories with that ownership and mode `0700`. It needs Bash, Python 3 and GNU coreutils, and may request `sudo` for ownership changes. It leaves existing directories and files untouched, then runs `docker compose up -d --build`. Direct Compose startup requires both directories to exist.
+The `prepare-mounts` service creates missing `./data` and `./tls` directories with mode `0700` and the configured ownership, then exits. Existing directories and files are left untouched by the initializer. The proxy starts only if preparation succeeds. Only the initializer mounts the deployment directory; the proxy gets `./data` and read-only `./tls`. Use the matching Compose file and proxy image (0.3.5 or newer).
 
 If changing the user on an existing deployment, stop the proxy, back up `./data`, and update ownership of this dedicated directory to the new numeric `UID:GID`. Keep private file modes intact. Give the configured user traversal access to `./tls` and read access to any supplied certificate and key.
 

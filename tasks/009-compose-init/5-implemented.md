@@ -1,0 +1,5 @@
+# Implementation
+
+The Compose project now runs a one-shot initializer before the proxy. The same YAML value defines the proxy identity and the directory owner. Missing directories are created privately; existing directories are skipped and non-directory paths are rejected. Bind-backed local volumes with `nocopy` let Docker create the proxy container before the host directories exist. Only the initializer sees the deployment directory. The image keeps dashboard assets readable by the configured user. Release metadata and deployment instructions describe 0.3.5.
+
+A disposable Docker Compose deployment using the locally built image created both directories as `1234:2345` with mode `0700` and served authenticated HTTPS. Recreating the containers preserved an existing file and a changed directory mode. Substituting a symlink caused initialization to fail and blocked proxy startup. The test translated bind source paths for the sibling Docker daemon. Four Node tests, six Python checks and local release validation passed.

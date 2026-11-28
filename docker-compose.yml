@@ -1,8 +1,11 @@
 name: simple-proxy-runtime
 services:
   proxy:
-    image: git.lan/dev/simple-proxy:latest
-    user: "568:568"
+    image: &proxy-image git.lan/dev/simple-proxy:latest
+    user: &proxy-user "${PROXY_USER:-568:568}"
+    depends_on:
+      prepare-mounts:
+        condition: service_completed_successfully
     restart: unless-stopped
     ports:
       - "443:8443"
@@ -11,14 +14,32 @@ services:
       ADMIN_PASSWORD: "" # Set locally before starting the service.
       ALLOWED_NETWORKS: "192.168.0.0/24"
     volumes:
-      - type: bind
-        source: ./tls
+      - type: volume
+        source: tls
         target: /tls
         read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ./data
+        volume: {nocopy: true}
+      - type: volume
+        source: data
         target: /data
-        bind:
-          create_host_path: false
+        volume: {nocopy: true}
+  prepare-mounts:
+    image: *proxy-image
+    user: "0:0"
+    entrypoint: ["node", "/app/src/prepare-mounts.cjs"]
+    command: [*proxy-user]
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - .:/deployment
+
+volumes:
+  data:
+    driver: local
+    driver_opts: {type: none, o: bind, device: ./data}
+  tls:
+    driver: local
+    driver_opts: {type: none, o: bind, device: ./tls}
