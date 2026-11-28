@@ -1,0 +1,37 @@
+import https from 'node:https';
+import { readFile } from 'node:fs/promises';
+import { isIP } from 'node:net';
+import { createProxyServer } from 'httpxy';
+import { openRoutes, label } from './routes.js';
+import { dashboard } from './admin.js';
+
+export async function createApp(env) {
+  const domain = env.BASE_DOMAIN?.toLowerCase();
+  if (!domain || domain.length > 189 || !domain.split('.').every(s => label.test(s))) throw Error('Set BASE_DOMAIN to a DNS suffix');
+  if (!env.ADMIN_PASSWORD) throw Error('Set ADMIN_PASSWORD');
+  const routes = await openRoutes(env.DATA_DIR || '/data', env.ALLOWED_NETWORKS || '');
+  const admin = dashboard(domain, env.ADMIN_PASSWORD, routes);
+  const proxy = createProxyServer({ changeOrigin: true, proxyTimeout: 30000, upgradeTimeout: 10000 });
+  function host(req) { return (req.headers.host || '').toLowerCase().replace(/:443$/, ''); }
+  function target(req) {
+    const hostname = host(req);
+    if (!hostname.endsWith('.' + domain)) return;
+    const r = routes.get(hostname.slice(0, -domain.length - 1));
+    if (r) return `http://${isIP(r.ip) === 6 ? '['+r.ip+']' : r.ip}:${r.port}`;
+  }
+  const tls = { cert: await readFile(env.TLS_CERT || '/tls/fullchain.pem'), key: await readFile(env.TLS_KEY || '/tls/privkey.pem') };
+  const server = https.createServer(tls, async (req,res) => {
+    if (host(req) === `admin.${domain}`) return admin(req,res);
+    const upstream = target(req);
+    if (!upstream) { res.writeHead(404); return res.end('Unknown proxy'); }
+    try { await proxy.web(req,res,{ target:upstream }); }
+    catch { if (res.headersSent) return res.destroy(); res.writeHead(502); res.end('Upstream unavailable'); }
+  });
+  server.on('upgrade',(req,socket,head) => {
+    const upstream = target(req);
+    if (!upstream) return socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
+    proxy.ws(req,socket,{ target:upstream },head).catch(() => { if (!socket.bytesWritten) socket.end('HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\n\r\n'); });
+  });
+  return server;
+}
+if (import.meta.main) (await createApp(process.env)).listen(Number(process.env.PORT || 8443));

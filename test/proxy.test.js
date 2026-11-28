@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import https from 'node:https';
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, rm, readFile, mkdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createApp } from '../server.js';
+import { openRoutes } from '../routes.js';
+
+async function temp(t) { const dir=await mkdtemp(join(tmpdir(),'proxy-test-')); t.after(()=>rm(dir,{recursive:true,force:true})); return dir; }
+async function listen(t,s) { await new Promise(resolve=>s.listen(0,'127.0.0.1',resolve)); t.after(()=>new Promise(resolve=>s.close(resolve))); return s.address().port; }
+
+test('route creation is unique, persistent, and fails closed on write errors',async t=>{
+  const dir=await temp(t), networks='127.0.0.1/32', store=await openRoutes(dir,networks);
+  const r={name:'Photos',ip:'127.0.0.1',port:8080};
+  const results=await Promise.allSettled([store.add(r),store.add(r)]);
+  assert.equal(results[0].value.name,'photos'); assert.equal(results[1].reason.status,409);
+  const restored=await openRoutes(dir,networks); assert.deepEqual(restored.list(),store.list());
+  for(const invalid of [{name:'admin'},{name:'bad.name'},{ip:'invalid'},{ip:'192.0.2.1'},{port:65536}]) await assert.rejects(store.add({...r,name:'test',...invalid}),{status:400});
+  await mkdir(join(dir,'routes.json.tmp'));
+  await assert.rejects(store.add({...r,name:'other'})); assert.equal(store.get('other'),undefined);
+});
+
+test('trusted HTTPS dashboard and host routing',async t=>{
+  const dir=await temp(t), cert=join(dir,'cert.pem'), key=join(dir,'key.pem');
+  execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=*.example.test','-addext','subjectAltName=DNS:*.example.test','-out',cert,'-keyout',key],{stdio:'ignore'});
+  const port=await listen(t,await createApp({BASE_DOMAIN:'example.test',ADMIN_PASSWORD:'fixture',ALLOWED_NETWORKS:'127.0.0.1/32',DATA_DIR:dir,TLS_CERT:cert,TLS_KEY:key}));
+  const ca=await readFile(cert), origin='https://admin.example.test', authorization='Basic '+Buffer.from('admin:fixture').toString('base64');
+  const options=host=>({hostname:'127.0.0.1',port,servername:host,ca,agent:false});
+  async function request(name,path,body,extra={}) {
+    const host=name+'.example.test';
+    return new Promise((resolve,reject)=>{const req=https.request({...options(host),path,method:body?'POST':'GET',headers:{host,authorization,origin,'content-type':'application/json',...extra}},async res=>{let text='';for await(const piece of res)text+=piece;resolve([res.statusCode,text]);});req.on('error',reject);req.end(body&&JSON.stringify(body));});
+  }
+  assert.equal((await request('admin','/api/proxies',undefined,{authorization:''}))[0],401);
+  assert.equal((await request('admin','/api/proxies',{}, {origin:'https://photos.example.test'}))[0],403);
+  for (const name of ['photos','music']) {
+    const upstream=http.createServer((req,res)=>res.end(name+req.url));
+    upstream.on('upgrade',(req,socket)=>socket.end('HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n'));
+    const targetPort=await listen(t,upstream);
+    assert.equal((await request('admin','/api/proxies',{name,ip:'127.0.0.1',port:targetPort}))[0],201);
+    assert.deepEqual(await request(name,'/api/proxies?q=1'),[200,name+'/api/proxies?q=1']);
+  }
+  const host='photos.example.test';
+  await new Promise((resolve,reject)=>{ const req=https.get({...options(host),headers:{host,connection:'Upgrade',upgrade:'websocket'}},()=>reject(Error('Upgrade expected')));req.on('upgrade',(res,socket)=>{socket.destroy();resolve();});req.on('error',reject); });
+  assert.equal((await request('unknown','/'))[0],404);
+  assert.equal((await request('admin','/api/proxies',{name:'offline',ip:'127.0.0.1',port:1}))[0],201);
+  assert.equal((await request('offline','/'))[0],502);
+});

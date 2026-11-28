@@ -1,0 +1,19 @@
+{
+  "name": "simple-proxy",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "httpxy": "0.5.6"
+  },
+  "devDependencies": {
+    "playwright": "1.64.1"
+  }
+}

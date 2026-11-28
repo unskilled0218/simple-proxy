@@ -1,0 +1,39 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { failure } from './routes.js';
+
+const assets = new Map(await Promise.all(Object.entries({ '/': ['index.html','text/html'], '/ui.js': ['ui.js','text/javascript'], '/ui.css': ['ui.css','text/css'] }).map(async ([path,[name,type]]) => [path,{ type, body: await readFile(new URL(`./public/${name}`, import.meta.url)) }])));
+const digest = s => createHash('sha256').update(s).digest();
+const json = (res, status, body) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
+
+async function body(req) {
+  let size = 0;
+  const chunks = [];
+  for await (const chunk of req) {
+    if ((size += chunk.length) > 4096) throw failure(413, 'Request too large.');
+    chunks.push(chunk);
+  }
+  try { return JSON.parse(Buffer.concat(chunks).toString()); } catch { throw failure(400, 'Expected JSON.'); }
+}
+
+export function dashboard(domain, password, routes) {
+  const expected = digest('Basic ' + Buffer.from(`admin:${password}`).toString('base64'));
+  return async function handle(req, res) {
+    res.setHeader('cache-control','no-store');
+    res.setHeader('content-security-policy', "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+    if (!timingSafeEqual(expected, digest(req.headers.authorization || ''))) {
+      res.setHeader('www-authenticate','Basic realm="Simple Proxy"');
+      return json(res,401,{ message:'Authentication required.' });
+    }
+    try {
+      const asset = assets.get(req.url);
+      if (req.method === 'GET' && asset) { res.writeHead(200, { 'content-type': asset.type+'; charset=utf-8' }); return res.end(asset.body); }
+      if (req.url !== '/api/proxies') throw failure(404,'Not found.');
+      if (req.method === 'GET') return json(res,200,{ domain, routes: routes.list() });
+      if (req.method !== 'POST') throw failure(405,'Method not allowed.');
+      if (req.headers.origin !== `https://admin.${domain}`) throw failure(403,'Invalid origin.');
+      if (req.headers['content-type']?.split(';')[0] !== 'application/json') throw failure(415,'Expected JSON.');
+      json(res,201,await routes.add(await body(req)));
+    } catch (e) { json(res,e.status || 500,{ message:e.status ? e.message : 'Could not save this proxy.', field:e.field }); }
+  };
+}

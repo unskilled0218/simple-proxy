@@ -1,0 +1,14 @@
+name: simple-proxy-runtime
+services:
+  proxy:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "443:8443"
+    environment:
+      BASE_DOMAIN: ${BASE_DOMAIN:?Set BASE_DOMAIN}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD}
+      ALLOWED_NETWORKS: ${ALLOWED_NETWORKS:?Set ALLOWED_NETWORKS}
+    volumes:
+      - ./tls:/tls:ro
+      - ./data:/data

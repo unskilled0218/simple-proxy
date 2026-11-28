@@ -1,0 +1,40 @@
+// Run against the workspace Playwright service; the API fixture isolates UI state transitions.
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+const browser=await chromium.connect(process.env.PW_TEST_CONNECT_WS_ENDPOINT);
+try {
+  for (const width of [360,760]) {
+    const page=await browser.newPage({viewport:{width,height:820}});
+    let listFailed=false,saveFailed=false;
+    const rows=[];
+    await page.route('https://*.example.test/**',async route=>{
+      const req=route.request(),url=new URL(req.url());
+      if(url.hostname!=='admin.example.test') return route.fulfill({body:'Service opened'});
+      if(url.pathname!=='/api/proxies') {
+        const file={'/':'index.html','/ui.css':'ui.css','/ui.js':'ui.js'}[url.pathname];
+        if(!file)return route.fulfill({status:404});
+        return route.fulfill({body:await readFile(new URL('../public/'+file,import.meta.url)),contentType:{'index.html':'text/html','ui.css':'text/css','ui.js':'text/javascript'}[file]});
+      }
+      if(req.method()==='GET') {
+        if(!listFailed){listFailed=true;return route.fulfill({status:503});}
+        return route.fulfill({json:{domain:'example.test',routes:rows}});
+      }
+      const r=req.postDataJSON();
+      const field=rows.some(x=>x.name===r.name)?'name':r.ip!=='192.0.2.10'?'ip':r.port!==8080?'port':null;
+      if(field)return route.fulfill({status:400,json:{field,message:'Check '+field}});
+      if(!saveFailed){saveFailed=true;return route.fulfill({status:503});}
+      rows.push(r);return route.fulfill({status:201,json:r});
+    });
+    await page.goto('https://admin.example.test');await page.getByText('Retry',{exact:true}).click();
+    await page.getByText('No proxies yet.',{exact:false}).waitFor();
+    await page.locator('#add').click();await page.locator('#name').fill('photos');
+    await page.locator('#save').click();await page.locator('#ip:focus').waitFor();await page.locator('#ip').fill('192.0.2.10');
+    await page.locator('#save').click();await page.locator('#port:focus').waitFor();await page.locator('#port').fill('8080');
+    await page.locator('#port').press('Enter');await page.getByText('Try again',{exact:true}).click();
+    await page.locator('#ready h1:focus').waitFor();await page.locator('#back').click();await page.locator('#list a').waitFor();
+    await page.locator('#add').click();await page.locator('#name').fill('photos');await page.locator('#save').click();await page.locator('#name:focus').waitFor();
+    await page.locator('#cancel').click();await page.locator('#list a').click();assert.equal(page.url(),'https://photos.example.test/');
+    await page.close();console.log(`Passed dashboard flow at ${width}px`);
+  }
+} finally {await browser.close();}
