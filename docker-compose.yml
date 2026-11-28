@@ -11,5 +11,14 @@ services:
       ADMIN_PASSWORD: "" # Set locally before starting the service.
       ALLOWED_NETWORKS: "192.168.0.0/24"
     volumes:
-      - ./tls:/tls:ro
-      - ./data:/data
+      - type: bind
+        source: ./tls
+        target: /tls
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./data
+        target: /data
+        bind:
+          create_host_path: false

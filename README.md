@@ -6,7 +6,7 @@
 
 ## Usage
 
-Configure the domain and password, start the service, and [trust the generated CA](docs/deployment.md#trust-the-local-ca). Open `https://admin.<domain>`, choose **Add proxy**, and enter a short name, target IP, and port. Open the service directly from the list. Routes survive restarts.
+Configure the domain and password, run `./scripts/start.sh` on the Docker host, and [trust the generated CA](docs/deployment.md#trust-the-local-ca). Open `https://admin.<domain>`, choose **Add proxy**, and enter a short name, target IP, and port. Open the service directly from the list. Routes survive restarts.
 
 For development, use Node 24 or newer and OpenSSL. Run `npm ci` and `npm test`.
 
@@ -26,4 +26,4 @@ From a client that uses it for DNS, run `nslookup photos.home.lan`. With the exa
 
 ## Release
 
-Version 0.3.3 updates the release workflow to link the container package without a Gitea version lookup. See the [release notes](docs/releases/0.3.3.md) and [release workflow](docs/release.md).
+Version 0.3.4 prepares the data and TLS directories before startup. See the [release notes](docs/releases/0.3.4.md) and [release workflow](docs/release.md).

@@ -7,20 +7,15 @@
 
 In `docker-compose.yml`, set `services.proxy.environment.ADMIN_PASSWORD` to a strong local password. Keep the password out of version control. Adjust `BASE_DOMAIN` (`home.lan`) and `ALLOWED_NETWORKS` (`192.168.0.0/24`) for your LAN.
 
-Set `services.proxy.user` in `docker-compose.yml` to the numeric `UID:GID` that should own the proxy data. For a fresh deployment, create the bind mount using those IDs:
+Set `services.proxy.user` to the numeric `UID:GID` for the proxy. On the Linux Docker host, run:
 
 ```bash
-proxy_user=$(docker compose config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["services"]["proxy"]["user"])')
-sudo install -d -m 0700 -o "${proxy_user%:*}" -g "${proxy_user#*:}" ./data
+./scripts/start.sh
 ```
 
-If changing the user on an existing deployment, stop the proxy and back up `./data`. Set `proxy_user` from the updated configuration as above, then run `sudo chown -R "$proxy_user" ./data` on this dedicated directory. Keep private file modes intact. If supplying TLS files, give the configured user read access to both files and traversal access to their directory.
+The script reads the resolved Compose user and creates missing `./data` and `./tls` directories with that ownership and mode `0700`. It needs Bash, Python 3 and GNU coreutils, and may request `sudo` for ownership changes. It leaves existing directories and files untouched, then runs `docker compose up -d --build`. Direct Compose startup requires both directories to exist.
 
-Start the service:
-
-```bash
-docker compose up -d --build
-```
+If changing the user on an existing deployment, stop the proxy, back up `./data`, and update ownership of this dedicated directory to the new numeric `UID:GID`. Keep private file modes intact. Give the configured user traversal access to `./tls` and read access to any supplied certificate and key.
 
 Allow TCP 443 from trusted clients. Open `https://admin.home.lan` and sign in as `admin`. For a service listening on `192.168.0.10:8080`, enter `photos`, `192.168.0.10`, and `8080`. Visit `https://photos.home.lan`.
 
