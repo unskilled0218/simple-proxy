@@ -26,4 +26,4 @@ From a client that uses it for DNS, run `nslookup photos.home.lan`. With the exa
 
 ## Release
 
-Version 0.3.2 lets you set the proxy's UID and GID with `services.proxy.user` in `docker-compose.yml`. Before upgrading, [match data directory ownership to that user](docs/deployment.md#start-the-service). See the [release notes](docs/releases/0.3.2.md) and [release workflow](docs/release.md).
+Version 0.3.3 updates the release workflow to link the container package without a Gitea version lookup. See the [release notes](docs/releases/0.3.3.md) and [release workflow](docs/release.md).
