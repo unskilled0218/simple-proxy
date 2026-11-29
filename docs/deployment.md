@@ -1,6 +1,7 @@
 # Deployment
 
 - [Start the service](#start-the-service)
+- [Custom locations](#custom-locations)
 - [Trust the local CA](#trust-the-local-ca)
 
 ## Start the service
@@ -26,6 +27,14 @@ Choose **Edit** beside a route to change its name, IP or port, then **Save chang
 The dashboard lists routes alphabetically. Type part of a route name, target IP or port into the search field; clear it to restore the full list. For a WebSocket upstream, connect to `wss://<route>.<domain>/<path>` using the service's WebSocket path. TLS terminates at the proxy, and the upstream must accept a plain WebSocket upgrade on the configured port.
 
 Upstreams receive the route's public `Host` and `X-Forwarded-Proto: https`, including on WebSocket upgrades. For Gitea behind `git.l.an`, set its public `ROOT_URL` to `https://git.l.an/` and keep its upstream on HTTP. After upgrading the proxy, visit `https://git.l.an/`, check that the site URL warning is gone, and verify that a repository's HTTPS clone URL starts with `https://git.l.an/`. The TrueNAS app button may still open the direct HTTP address.
+
+## Custom locations
+
+When adding or editing a proxy, choose **Add location**, enter a path, target IP and port, then save the proxy. To stop forwarding a path separately, choose **Remove location** and save.
+
+For example, `/api` matches `/api` and `/api/users`, but not `/apix`. The longest matching path wins; unmatched requests use the hostname's default target. Matching is case-sensitive and ignores the query string. The upstream receives the original path and query for HTTP and WebSocket requests.
+
+Use literal slash-separated path segments containing letters, digits, `.`, `_`, `~` or `-`. A trailing slash on a configured location is optional. The `/` location matches all paths.
 
 ## Trust the local CA
 

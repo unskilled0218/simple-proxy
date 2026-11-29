@@ -29,6 +29,21 @@ test('route creation is unique, persistent, and fails closed on write errors',as
   assert.deepEqual((await openRoutes(dir,networks)).list(),restored.list());
 });
 
+test('custom locations survive legacy edits and reject invalid changes atomically', async t => {
+  const dir = await temp(t), networks = '127.0.0.1/32';
+  const store = await openRoutes(dir, networks);
+  const route = {name:'app', ip:'127.0.0.1', port:80};
+  const location = {path:'/api', ip:route.ip, port:81};
+  await store.add({...route, locations:[location]});
+  for (const invalid of [{ip:'192.0.2.1'}, {port:0}, {path:'api'}, {path:'/api?q'}, {path:'/api/'}]) {
+    await assert.rejects(store.edit('app', {...route, locations:[location, {...location, path:'/other', ...invalid}]}), {status:400});
+  }
+  await store.edit('app', {...route, name:'renamed'});
+  assert.deepEqual((await openRoutes(dir, networks)).get('renamed').locations, [location]);
+  await store.edit('renamed', {...route, locations:[]});
+  assert.deepEqual((await openRoutes(dir, networks)).get('app').locations, []);
+});
+
 test('trusted HTTPS dashboard and host routing',async t=>{
   const dir=await temp(t), cert=join(dir,'cert.pem'), key=join(dir,'key.pem');
   execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=*.example.test','-addext','subjectAltName=DNS:*.example.test','-out',cert,'-keyout',key],{stdio:'ignore'});
@@ -45,7 +60,7 @@ test('trusted HTTPS dashboard and host routing',async t=>{
     const publicOrigin=req=>`${req.headers['x-forwarded-proto']}://${req.headers.host}`;
     const upstream=http.createServer((req,res)=>res.end(req.url==='/origin' ? publicOrigin(req) : name+req.url));
     const ws=new WebSocketServer({server:upstream,path:'/events'});
-    ws.on('connection',(peer,req)=>peer.on('message',data=>peer.send(`${publicOrigin(req)}:${data}`)));
+    ws.on('connection',(peer,req)=>peer.on('message',data=>peer.send(`${name}:${publicOrigin(req)}:${data}`)));
     const targetPort=await listen(t,upstream);
     assert.equal((await request('admin','/api/proxies',{name,ip:'127.0.0.1',port:targetPort}))[0],201);
     assert.deepEqual(await request(name,'/api/proxies?q=1'),[200,name+'/api/proxies?q=1']);
@@ -54,12 +69,23 @@ test('trusted HTTPS dashboard and host routing',async t=>{
     }
   }
   const host='photos.example.test';
+  const routes = JSON.parse((await request('admin','/api/proxies'))[1]).routes;
+  const photos = routes.find(r => r.name === 'photos');
+  const musicTarget = routes.find(r => r.name === 'music');
+  const locations = [
+    {path:'/api/private', ip:photos.ip, port:photos.port},
+    ...['/api', '/events'].map(path => ({path, ip:musicTarget.ip, port:musicTarget.port}))
+  ];
+  assert.equal((await request('admin','/api/proxies/photos',{...photos, locations},{},'PUT'))[0],200);
+  for (const [path, target] of [['/api?q=1','music'], ['/api/users','music'], ['/api/private/list','photos'], ['/apix','photos'], ['/other?q=/api','photos']]) {
+    assert.deepEqual(await request('photos',path),[200,target+path]);
+  }
   const client=new WebSocket(`wss://127.0.0.1:${port}/events`,{servername:host,ca,headers:{host,'x-forwarded-proto':'http'},handshakeTimeout:5000});
   try {
     await once(client,'open');
     const reply=once(client,'message',{signal:AbortSignal.timeout(5000)});
     client.send('hello');
-    assert.equal(String((await reply)[0]),`https://${host}:hello`);
+    assert.equal(String((await reply)[0]),`music:https://${host}:hello`);
   } finally { client.terminate(); }
   assert.equal((await request('unknown','/'))[0],404);
   assert.equal((await request('admin','/api/proxies',{name:'offline',ip:'127.0.0.1',port:1}))[0],201);
@@ -68,11 +94,11 @@ test('trusted HTTPS dashboard and host routing',async t=>{
   const music=JSON.parse((await request('admin','/api/proxies'))[1]).routes.find(r=>r.name==='music');
   assert.equal((await request('admin',path,music,{},'PUT'))[0],409);
   assert.equal((await request('admin',path,undefined,{origin:'https://music.example.test'},'DELETE'))[0],403);
-  assert.equal((await request('admin',path,{...music,name:'records'}, {},'PUT'))[0],200);
+  assert.equal((await request('admin',path,{...music,name:'records',locations:[]}, {},'PUT'))[0],200);
   assert.equal((await request('photos','/'))[0],404);
   assert.deepEqual(await request('records','/'),[200,'music/']);
   const reopen=()=>openRoutes(dir,'127.0.0.1/32');
-  assert.deepEqual((await reopen()).get('records'),{...music,name:'records'});
+  assert.deepEqual((await reopen()).get('records'),{...music,name:'records',locations:[]});
   assert.equal((await request('admin','/api/proxies/records',undefined,{},'DELETE'))[0],204);
   assert.equal((await request('records','/'))[0],404);
   assert.equal((await reopen()).get('records'),undefined);

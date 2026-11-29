@@ -58,11 +58,21 @@ function clearErrors() {
   for (const key of fields) { $(key+'Error').textContent=''; $(key).removeAttribute('aria-invalid'); }
   $('saveStatus').textContent=''; $('save').textContent=saveLabel();
 }
-function busy(on) { for (const id of [...fields,'save','cancel']) $(id).disabled=on; }
+function busy(on) { for (const id of [...fields,'locationEditor','save','cancel']) $(id).disabled=on; }
+function addLocation(location = {}) {
+  const row = $('locationRow').content.firstElementChild.cloneNode(true);
+  for (const input of row.querySelectorAll('input')) input.value = location[input.name] ?? '';
+  row.querySelector('button').onclick = () => { row.remove(); $('addLocation').focus(); };
+  $('locations').append(row);
+  return row;
+}
+$('addLocation').onclick = () => addLocation().querySelector('input').focus();
 $('name').oninput=preview;
 function openForm(route) {
   editing=route?.name;
   $('form').reset();
+  $('locations').replaceChildren();
+  for (const location of route?.locations || []) addLocation(location);
   if (route) for (const key of fields) $(key).value=route[key];
   $('create').querySelector('h1').textContent=editing ? 'Edit HTTPS proxy' : 'Create HTTPS proxy';
   clearErrors(); preview(); show('create');
@@ -72,11 +82,21 @@ $('retry').onclick=$('cancel').onclick=$('back').onclick=load;
 $('form').onsubmit=async event=>{
   event.preventDefault(); clearErrors(); busy(true); $('saveStatus').textContent=$('save').textContent=editing ? 'Saving…' : 'Creating…';
   const input={ name:$('name').value.trim(), ip:$('ip').value.trim(), port:/^\d+$/.test($('port').value) ? Number($('port').value) : null };
+  input.locations = Array.from($('locations').children, row => {
+    const { path, ip, port } = row.elements;
+    return { path: path.value.trim(), ip: ip.value.trim(), port: /^\d+$/.test(port.value) ? Number(port.value) : null };
+  });
   try {
     const response=await fetch(editing ? `/api/proxies/${editing}` : '/api/proxies',{method:editing ? 'PUT' : 'POST',headers:{'content-type':'application/json'},body:JSON.stringify(input)});
     const result=await response.json(); busy(false); $('saveStatus').textContent='';
     if (!response.ok) {
-      if (!fields.includes(result.field)) throw Error();
+      if (!fields.includes(result.field)) {
+        const match = /^locations\.(\d+)\.(path|ip|port)$/.exec(result.field);
+        if (match) $('locations').children[match[1]]?.querySelector(`[name="${match[2]}"]`)?.focus();
+        $('saveStatus').textContent = result.message || 'Could not save this proxy. Try again.';
+        $('save').textContent = saveLabel();
+        return;
+      }
       $(result.field+'Error').textContent=result.message; $(result.field).setAttribute('aria-invalid','true'); $(result.field).focus(); $('save').textContent=saveLabel(); return;
     }
     const url=`https://${hostname(result.name)}`;

@@ -18,7 +18,16 @@ export async function createApp(env) {
     const hostname = host(req);
     if (!hostname.endsWith('.' + domain)) return;
     const r = routes.get(hostname.slice(0, -domain.length - 1));
-    if (r) return `http://${isIP(r.ip) === 6 ? '['+r.ip+']' : r.ip}:${r.port}`;
+    if (!r) return;
+    const path = req.url.split('?', 1)[0];
+    let best;
+    for (const location of r.locations || []) {
+      const prefix = location.path;
+      if (best && best.path.length >= prefix.length) continue;
+      if (prefix === '/' || path === prefix || path.startsWith(prefix + '/')) best = location;
+    }
+    const { ip, port } = best || r;
+    return `http://${isIP(ip) === 6 ? '['+ip+']' : ip}:${port}`;
   }
   const server = https.createServer(tls, async (req,res) => {
     if (host(req) === `admin.${domain}`) return admin(req,res);

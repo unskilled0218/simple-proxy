@@ -6,6 +6,13 @@
 <form id="form" novalidate><label for="name">Name</label><input id="name" required aria-describedby="preview nameError" autocapitalize="none" spellcheck="false"><small id="preview"></small><span id="nameError"></span>
 <label for="ip">Target IP address</label><input id="ip" required aria-describedby="ipError"><span id="ipError"></span>
 <label for="port">Port</label><input id="port" required inputmode="numeric" aria-describedby="portError"><span id="portError"></span>
+<fieldset id="locationEditor"><legend>Custom locations</legend>
+<div id="locations"></div><button type="button" id="addLocation">Add location</button></fieldset>
+<template id="locationRow"><fieldset><legend>Location</legend>
+<label>Path<input name="path" placeholder="/api" required></label>
+<label>Location target IP<input name="ip" required></label>
+<label>Location port<input name="port" inputmode="numeric" required></label>
+<button type="button">Remove location</button></fieldset></template>
 <p id="saveStatus" role="status"></p><button id="save">Create proxy</button></form><button class="link" id="cancel">Back to proxies</button></section>
 <section id="ready" hidden><h1 tabindex="-1">Proxy ready</h1><p>Your service is available at:</p><p id="address"></p><p id="target"></p><a class="button" id="open">Open service</a><button class="link" id="back">Back to proxies</button></section>
 </main></body></html>

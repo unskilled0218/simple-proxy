@@ -21,14 +21,34 @@ export async function openRoutes(dir, cidrs) {
   const allowed = allowedNetworks(cidrs);
   let routes = new Map();
   const file = join(dir, 'routes.json');
+  function target(input, prefix = '') {
+    const { ip, port } = input;
+    if (typeof ip !== 'string' || ip.includes('%') || !isIP(ip) || !allowed.check(ip, isIP(ip) === 4 ? 'ipv4' : 'ipv6')) throw failure(400, 'Enter an IP in an allowed network.', prefix + 'ip');
+    if (!Number.isInteger(port) || port < 1 || port > 65535) throw failure(400, 'Enter a port from 1 to 65535.', prefix + 'port');
+    return { ip, port };
+  }
   function validate(input, original) {
     const name = typeof input?.name === 'string' ? input.name.toLowerCase() : '';
     if (!label.test(name) || name === 'admin') throw failure(400, 'Enter one DNS label other than admin.', 'name');
     if (name !== original && routes.has(name)) throw failure(409, 'This name is already in use.', 'name');
-    const { ip, port } = input;
-    if (typeof ip !== 'string' || ip.includes('%') || !isIP(ip) || !allowed.check(ip, isIP(ip) === 4 ? 'ipv4' : 'ipv6')) throw failure(400, 'Enter an IP in an allowed network.', 'ip');
-    if (!Number.isInteger(port) || port < 1 || port > 65535) throw failure(400, 'Enter a port from 1 to 65535.', 'port');
-    return { name, ip, port };
+    const route = { name, ...target(input) };
+    const locations = input.locations === undefined ? routes.get(original)?.locations : input.locations;
+    if (locations === undefined) return route;
+    if (!Array.isArray(locations)) throw failure(400, 'Expected a list of locations.');
+    const paths = new Set();
+    route.locations = locations.map((location, index) => {
+      const prefix = `locations.${index}.`;
+      const path = location?.path;
+      const validPath = typeof path === 'string' && path.startsWith('/') && !/[^A-Za-z0-9._~/-]/.test(path);
+      if (!validPath || path.includes('//') || path.split('/').some(s => s === '.' || s === '..')) {
+        throw failure(400, 'Enter a literal path such as /api.', prefix + 'path');
+      }
+      const normalized = path.replace(/\/$/, '') || '/';
+      if (paths.has(normalized)) throw failure(400, 'This location already exists.', prefix + 'path');
+      paths.add(normalized);
+      return { path: normalized, ...target(location, prefix) };
+    });
+    return route;
   }
   await mkdir(dir, { recursive: true });
   const saved = await readFile(file, 'utf8').catch(e => { if (e.code === 'ENOENT') return '[]'; throw e; });

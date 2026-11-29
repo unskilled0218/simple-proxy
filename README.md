@@ -8,6 +8,8 @@
 
 Configure the domain and password, run `docker compose up -d` on the Docker host, and [trust the generated CA](docs/deployment.md#trust-the-local-ca). Open `https://admin.<domain>`, choose **Add proxy**, and enter a short name, target IP, and port. Open the service directly from the list. Routes survive restarts.
 
+Choose **Add location** to send a path such as `/api` on that hostname to a different IP and port. See [custom locations](docs/deployment.md#custom-locations).
+
 For development, use Node 24 or newer and OpenSSL. Run `npm ci` and `npm test`.
 
 ## Pi-hole DNS
@@ -26,4 +28,4 @@ From a client that uses it for DNS, run `nslookup photos.home.lan`. With the exa
 
 ## Release
 
-Version 0.5.1 forwards the public hostname and HTTPS scheme to upstream services. See the [release notes](docs/releases/0.5.1.md) and [release workflow](docs/release.md).
+Version 0.6.0 adds custom locations. See the [release notes](docs/releases/0.6.0.md) and [release workflow](docs/release.md).
