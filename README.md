@@ -28,4 +28,4 @@ From a client that uses it for DNS, run `nslookup photos.home.lan`. With the exa
 
 ## Release
 
-Version 0.6.0 adds custom locations. See the [release notes](docs/releases/0.6.0.md) and [release workflow](docs/release.md).
+Version 0.7.0 adds [per-host CORS for WallPanel and Immich](docs/deployment.md#wallpanel-and-immich). See the [release notes](docs/releases/0.7.0.md) and [release workflow](docs/release.md).

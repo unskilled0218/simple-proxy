@@ -6,6 +6,7 @@
 <form id="form" novalidate><label for="name">Name</label><input id="name" required aria-describedby="preview nameError" autocapitalize="none" spellcheck="false"><small id="preview"></small><span id="nameError"></span>
 <label for="ip">Target IP address</label><input id="ip" required aria-describedby="ipError"><span id="ipError"></span>
 <label for="port">Port</label><input id="port" required inputmode="numeric" aria-describedby="portError"><span id="portError"></span>
+<label for="corsOrigin">Allowed CORS origin (optional)</label><input id="corsOrigin" placeholder="https://ha.home.lan" aria-describedby="corsOriginHint corsOriginError"><small id="corsOriginHint">Leave blank to disable proxy-managed CORS.</small><span id="corsOriginError"></span>
 <fieldset id="locationEditor"><legend>Custom locations</legend>
 <div id="locations"></div><button type="button" id="addLocation">Add location</button></fieldset>
 <template id="locationRow"><fieldset><legend>Location</legend>

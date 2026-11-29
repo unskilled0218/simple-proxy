@@ -4,6 +4,7 @@ import { isIP } from 'node:net';
 import { createProxyServer } from 'httpxy';
 import { openRoutes, label } from './routes.js';
 import { dashboard } from './admin.js';
+import { hostCors } from './cors.js';
 
 export async function createApp(env) {
   const domain = env.BASE_DOMAIN?.toLowerCase();
@@ -13,6 +14,7 @@ export async function createApp(env) {
   const {tls,refresh,publicCA} = await certificates(env,domain);
   const admin = dashboard(domain, env.ADMIN_PASSWORD, routes, publicCA);
   const proxy = createProxyServer({ changeOrigin: false, headers: { 'x-forwarded-proto': 'https' }, proxyTimeout: 30000, upgradeTimeout: 10000 });
+  const handleCors = hostCors(proxy);
   function host(req) { return (req.headers.host || '').toLowerCase().replace(/:443$/, ''); }
   function target(req) {
     const hostname = host(req);
@@ -27,19 +29,20 @@ export async function createApp(env) {
       if (prefix === '/' || path === prefix || path.startsWith(prefix + '/')) best = location;
     }
     const { ip, port } = best || r;
-    return `http://${isIP(ip) === 6 ? '['+ip+']' : ip}:${port}`;
+    return { url: `http://${isIP(ip) === 6 ? '['+ip+']' : ip}:${port}`, corsOrigin: r.corsOrigin };
   }
   const server = https.createServer(tls, async (req,res) => {
     if (host(req) === `admin.${domain}`) return admin(req,res);
     const upstream = target(req);
     if (!upstream) { res.writeHead(404); return res.end('Unknown proxy'); }
-    try { await proxy.web(req,res,{ target:upstream }); }
+    if (handleCors(req,res,upstream.corsOrigin)) return;
+    try { await proxy.web(req,res,{ target:upstream.url }); }
     catch { if (res.headersSent) return res.destroy(); res.writeHead(502); res.end('Upstream unavailable'); }
   });
   server.on('upgrade',(req,socket,head) => {
     const upstream = target(req);
     if (!upstream) return socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
-    proxy.ws(req,socket,{ target:upstream },head).catch(() => { if (!socket.bytesWritten) socket.end('HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\n\r\n'); });
+    proxy.ws(req,socket,{ target:upstream.url },head).catch(() => { if (!socket.bytesWritten) socket.end('HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\n\r\n'); });
   });
   if (refresh) {
     const timer = setInterval(async () => {

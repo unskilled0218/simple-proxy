@@ -2,6 +2,7 @@
 
 - [Start the service](#start-the-service)
 - [Custom locations](#custom-locations)
+- [WallPanel and Immich](#wallpanel-and-immich)
 - [Trust the local CA](#trust-the-local-ca)
 
 ## Start the service
@@ -35,6 +36,14 @@ When adding or editing a proxy, choose **Add location**, enter a path, target IP
 For example, `/api` matches `/api` and `/api/users`, but not `/apix`. The longest matching path wins; unmatched requests use the hostname's default target. Matching is case-sensitive and ignores the query string. The upstream receives the original path and query for HTTP and WebSocket requests.
 
 Use literal slash-separated path segments containing letters, digits, `.`, `_`, `~` or `-`. A trailing slash on a configured location is optional. The `/` location matches all paths.
+
+## WallPanel and Immich
+
+Edit the **Immich** proxy host. Set **Allowed CORS origin** to the Home Assistant dashboard origin, such as `https://ha.home.lan` or `https://ha.home.lan:8123`. Copy the dashboard browser's `location.origin`: include any non-default port, but no dashboard path or trailing slash. Save the host.
+
+In WallPanel, use `image_url: immich+https://immich.home.lan/api` with your Immich hostname and existing `immich_api_keys` setting. No custom location is needed. The browser's network panel should show a successful `204` preflight and the dashboard origin on the subsequent API response.
+
+The setting covers the host and its custom locations. It permits GET and POST with `X-Api-Key` and `Content-Type`. Immich still verifies its API key. Clear the field to restore normal upstream header forwarding.
 
 ## Trust the local CA
 

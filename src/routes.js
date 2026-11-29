@@ -32,6 +32,14 @@ export async function openRoutes(dir, cidrs) {
     if (!label.test(name) || name === 'admin') throw failure(400, 'Enter one DNS label other than admin.', 'name');
     if (name !== original && routes.has(name)) throw failure(409, 'This name is already in use.', 'name');
     const route = { name, ...target(input) };
+    const origin = input.corsOrigin === undefined ? routes.get(original)?.corsOrigin : input.corsOrigin;
+    if (origin !== undefined && origin !== '') {
+      const url = typeof origin === 'string' ? URL.parse(origin) : null;
+      if (!url || !['https:', 'http:'].includes(url.protocol) || url.origin !== origin || /[*,]/.test(origin)) {
+        throw failure(400, 'Enter an exact origin such as https://ha.home.lan, without a path or trailing slash.', 'corsOrigin');
+      }
+      route.corsOrigin = origin;
+    }
     const locations = input.locations === undefined ? routes.get(original)?.locations : input.locations;
     if (locations === undefined) return route;
     if (!Array.isArray(locations)) throw failure(400, 'Expected a list of locations.');

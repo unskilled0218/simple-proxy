@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-const fields = ['name','ip','port'];
+const fields = ['name','ip','port','corsOrigin'];
 let domain, editing;
 const saveLabel = () => editing ? 'Save changes' : 'Create proxy';
 function show(id) {
@@ -73,7 +73,7 @@ function openForm(route) {
   $('form').reset();
   $('locations').replaceChildren();
   for (const location of route?.locations || []) addLocation(location);
-  if (route) for (const key of fields) $(key).value=route[key];
+  if (route) for (const key of fields) $(key).value=route[key] ?? '';
   $('create').querySelector('h1').textContent=editing ? 'Edit HTTPS proxy' : 'Create HTTPS proxy';
   clearErrors(); preview(); show('create');
 }
@@ -82,6 +82,7 @@ $('retry').onclick=$('cancel').onclick=$('back').onclick=load;
 $('form').onsubmit=async event=>{
   event.preventDefault(); clearErrors(); busy(true); $('saveStatus').textContent=$('save').textContent=editing ? 'Saving…' : 'Creating…';
   const input={ name:$('name').value.trim(), ip:$('ip').value.trim(), port:/^\d+$/.test($('port').value) ? Number($('port').value) : null };
+  input.corsOrigin = $('corsOrigin').value.trim();
   input.locations = Array.from($('locations').children, row => {
     const { path, ip, port } = row.elements;
     return { path: path.value.trim(), ip: ip.value.trim(), port: /^\d+$/.test(port.value) ? Number(port.value) : null };

@@ -44,6 +44,68 @@ test('custom locations survive legacy edits and reject invalid changes atomicall
   assert.deepEqual((await openRoutes(dir, networks)).get('app').locations, []);
 });
 
+test('Immich host enforces its configured dashboard origin', async t => {
+  const dir = await temp(t);
+  const origin = 'https://ha.example.test:8123';
+  const upstream = http.createServer((req, res) => {
+    res.writeHead(req.headers['x-api-key'] === 'fixture' ? 200 : 401, {vary:'Accept-Encoding', 'access-control-allow-origin':'*'});
+    res.end(req.method + ' ' + req.url);
+  });
+  const route = {name:'immich', ip:'127.0.0.1', port:await listen(t, upstream)};
+  const networks = '127.0.0.1/32';
+  const store = await openRoutes(dir, networks);
+  await store.add({...route, corsOrigin:origin});
+  for (const invalid of ['*', 'null', origin + '/api', 'https://user@ha.test', ['https://ha.test']]) {
+    await assert.rejects(store.edit(route.name, {...route, corsOrigin:invalid}), {field:'corsOrigin'});
+  }
+  await store.edit(route.name, route);
+  await store.add({...route, name:'plain', corsOrigin:origin});
+  await store.edit('plain', {...route, name:'plain', corsOrigin:''});
+  await store.add({...route, name:'offline', port:1, corsOrigin:origin});
+  const port = await listen(t, await createApp({BASE_DOMAIN:'example.test', ADMIN_PASSWORD:'test', DATA_DIR:dir, ALLOWED_NETWORKS:networks}));
+  const ca = await readFile(join(dir, 'tls/authority/ca.crt'));
+  async function request(name, method, headers) {
+    const host = name + '.example.test';
+    return new Promise((resolve, reject) => {
+      const req = https.request({hostname:'127.0.0.1', port, servername:host, ca, path:'/api/assets', method, headers:{host, ...headers}}, res => {
+        res.resume();
+        res.on('end', () => resolve(res));
+      });
+      req.on('error', reject);
+      req.end();
+    });
+  }
+  const grant = 'access-control-allow-origin';
+  const preflight = {origin, 'access-control-request-method':'POST', 'access-control-request-headers':'Content-Type, X-Api-Key'};
+  const permitted = await request('immich', 'OPTIONS', preflight);
+  assert.equal(permitted.statusCode, 204);
+  assert.equal(permitted.headers[grant], origin);
+  assert.equal(permitted.headers['access-control-allow-methods'], 'GET, POST');
+  assert.match(permitted.headers['access-control-allow-headers'], /x-api-key/i);
+  for (const override of [{origin:'https://other.test'}, {'access-control-request-method':'DELETE'}, {'access-control-request-headers':'Authorization'}]) {
+    const denied = await request('immich', 'OPTIONS', {...preflight, ...override});
+    assert.equal(denied.statusCode, 403);
+    assert.equal(denied.headers[grant], undefined);
+  }
+  for (const method of ['GET','POST']) {
+    const actual = await request('immich', method, {origin});
+    assert.equal(actual.statusCode, 401);
+    assert.equal(actual.headers[grant], origin);
+    assert.equal(actual.headers.vary, 'Accept-Encoding, Origin');
+  }
+  const image = await request('immich', 'GET', {origin, 'x-api-key':'fixture'});
+  assert.equal(image.statusCode, 200);
+  assert.equal(image.headers[grant], origin);
+  const denied = await request('immich', 'GET', {origin:'https://other.test'});
+  assert.equal(denied.headers[grant], undefined);
+  assert.match(denied.headers.vary, /Origin/);
+  assert.equal((await request('immich', 'OPTIONS', {origin})).statusCode, 401);
+  assert.equal((await request('plain', 'OPTIONS', preflight)).headers[grant], '*');
+  const failed = await request('offline', 'GET', {origin});
+  assert.equal(failed.statusCode, 502);
+  assert.equal(failed.headers[grant], origin);
+});
+
 test('trusted HTTPS dashboard and host routing',async t=>{
   const dir=await temp(t), cert=join(dir,'cert.pem'), key=join(dir,'key.pem');
   execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=*.example.test','-addext','subjectAltName=DNS:*.example.test','-out',cert,'-keyout',key],{stdio:'ignore'});
