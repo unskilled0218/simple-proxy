@@ -16,5 +16,6 @@
   {"date":"2026-11-28","mode":"Health Dashboard","score":100,"findings":{"critical":0,"warning":0,"suggestion":1},"scope":"011-websocket-and-route-order plan"},
   {"date":"2026-11-28","mode":"Health Dashboard","score":100,"findings":{"critical":0,"warning":0,"suggestion":1},"scope":"011-websocket-and-route-order branch"},
   {"date":"2026-11-28","mode":"Health Dashboard","score":100,"findings":{"critical":0,"warning":0,"suggestion":1},"scope":"012-public-url-headers plan"},
-  {"date":"2026-11-28","mode":"Health Dashboard","score":100,"findings":{"critical":0,"warning":0,"suggestion":0},"scope":"012-public-url-headers branch"}
+  {"date":"2026-11-28","mode":"Health Dashboard","score":100,"findings":{"critical":0,"warning":0,"suggestion":0},"scope":"012-public-url-headers branch"},
+  {"date":"2026-12-03","mode":"Health Dashboard","score":100,"findings":{"critical":0,"warning":0,"suggestion":1},"scope":"015-remove-x-frame-options branch"}
 ]
