@@ -5,6 +5,7 @@ import { createProxyServer } from 'httpxy';
 import { openRoutes, label } from './routes.js';
 import { dashboard } from './admin.js';
 import { hostCors } from './cors.js';
+import { stripEmbedFrames } from './embed.js';
 
 export async function createApp(env) {
   const domain = env.BASE_DOMAIN?.toLowerCase();
@@ -15,6 +16,7 @@ export async function createApp(env) {
   const admin = dashboard(domain, env.ADMIN_PASSWORD, routes, publicCA);
   const proxy = createProxyServer({ changeOrigin: false, headers: { 'x-forwarded-proto': 'https' }, proxyTimeout: 30000, upgradeTimeout: 10000 });
   const handleCors = hostCors(proxy);
+  const markEmbed = stripEmbedFrames(proxy);
   function host(req) { return (req.headers.host || '').toLowerCase().replace(/:443$/, ''); }
   function target(req) {
     const hostname = host(req);
@@ -29,13 +31,14 @@ export async function createApp(env) {
       if (prefix === '/' || path === prefix || path.startsWith(prefix + '/')) best = location;
     }
     const { ip, port } = best || r;
-    return { url: `http://${isIP(ip) === 6 ? '['+ip+']' : ip}:${port}`, corsOrigin: r.corsOrigin };
+    return { url: `http://${isIP(ip) === 6 ? '['+ip+']' : ip}:${port}`, corsOrigin: r.corsOrigin, embed: r.embed };
   }
   const server = https.createServer(tls, async (req,res) => {
     if (host(req) === `admin.${domain}`) return admin(req,res);
     const upstream = target(req);
     if (!upstream) { res.writeHead(404); return res.end('Unknown proxy'); }
     if (handleCors(req,res,upstream.corsOrigin)) return;
+    if (upstream.embed) markEmbed(res);
     try { await proxy.web(req,res,{ target:upstream.url }); }
     catch { if (res.headersSent) return res.destroy(); res.writeHead(502); res.end('Upstream unavailable'); }
   });

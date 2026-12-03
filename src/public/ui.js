@@ -58,7 +58,7 @@ function clearErrors() {
   for (const key of fields) { $(key+'Error').textContent=''; $(key).removeAttribute('aria-invalid'); }
   $('saveStatus').textContent=''; $('save').textContent=saveLabel();
 }
-function busy(on) { for (const id of [...fields,'locationEditor','save','cancel']) $(id).disabled=on; }
+function busy(on) { for (const id of [...fields,'embed','locationEditor','save','cancel']) $(id).disabled=on; }
 function addLocation(location = {}) {
   const row = $('locationRow').content.firstElementChild.cloneNode(true);
   for (const input of row.querySelectorAll('input')) input.value = location[input.name] ?? '';
@@ -71,6 +71,7 @@ $('name').oninput=preview;
 function openForm(route) {
   editing=route?.name;
   $('form').reset();
+  $('embed').checked=route?.embed===true;
   $('locations').replaceChildren();
   for (const location of route?.locations || []) addLocation(location);
   if (route) for (const key of fields) $(key).value=route[key] ?? '';
@@ -83,6 +84,7 @@ $('form').onsubmit=async event=>{
   event.preventDefault(); clearErrors(); busy(true); $('saveStatus').textContent=$('save').textContent=editing ? 'Saving…' : 'Creating…';
   const input={ name:$('name').value.trim(), ip:$('ip').value.trim(), port:/^\d+$/.test($('port').value) ? Number($('port').value) : null };
   input.corsOrigin = $('corsOrigin').value.trim();
+  input.embed = $('embed').checked;
   input.locations = Array.from($('locations').children, row => {
     const { path, ip, port } = row.elements;
     return { path: path.value.trim(), ip: ip.value.trim(), port: /^\d+$/.test(port.value) ? Number(port.value) : null };

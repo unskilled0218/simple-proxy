@@ -10,6 +10,8 @@ Configure the domain and password, run `docker compose up -d` on the Docker host
 
 Choose **Add location** to send a path such as `/api` on that hostname to a different IP and port. See [custom locations](docs/deployment.md#custom-locations).
 
+Select **Allow embedding in iframes** when a service must load inside another page. See [embedding in iframes](docs/deployment.md#embedding-in-iframes).
+
 For development, use Node 24 or newer and OpenSSL. Run `npm ci` and `npm test`.
 
 ## Pi-hole DNS
@@ -28,4 +30,4 @@ From a client that uses it for DNS, run `nslookup photos.home.lan`. With the exa
 
 ## Release
 
-Version 0.7.0 adds [per-host CORS for WallPanel and Immich](docs/deployment.md#wallpanel-and-immich). See the [release notes](docs/releases/0.7.0.md) and [release workflow](docs/release.md).
+Version 0.8.0 adds [per-host iframe embedding](docs/deployment.md#embedding-in-iframes). See the [release notes](docs/releases/0.8.0.md) and [release workflow](docs/release.md).

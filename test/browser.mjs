@@ -49,11 +49,15 @@ try {
     await page.getByLabel('Location target IP').fill('192.0.2.11');
     await page.getByLabel('Location port').fill('8081');
     await page.getByLabel('Allowed CORS origin').fill('https://ha.example.test');
+    const embed=page.getByLabel('Allow embedding in iframes');
+    assert.equal(await embed.isChecked(),false);await embed.check();
     await page.locator('#name').fill('album');await page.getByText('Save changes',{exact:true}).click();
     await page.locator('#back').click();
     await page.getByRole('button',{name:'Edit album.example.test'}).click();
     assert.equal(await page.getByLabel('Path',{exact:true}).inputValue(),'/api');
     assert.equal(await page.getByLabel('Allowed CORS origin').inputValue(),'https://ha.example.test');
+    assert.equal(await embed.isChecked(),true);
+    await embed.uncheck();
     await page.getByLabel('Allowed CORS origin').fill('');
     assert.deepEqual(rows[0].locations,[{path:'/api',ip:'192.0.2.11',port:8081}]);
     await page.getByRole('button',{name:'Remove location'}).click();
@@ -61,6 +65,7 @@ try {
     await page.locator('#back').click();
     assert.deepEqual(rows[0].locations,[]);
     assert.equal(rows[0].corsOrigin,'');
+    assert.equal(rows[0].embed,false);
     const remove=page.getByRole('button',{name:'Remove album.example.test'});
     page.once('dialog',dialog=>dialog.dismiss());await remove.click();
     assert.equal(rows.length,1);

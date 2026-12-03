@@ -2,6 +2,7 @@
 
 - [Start the service](#start-the-service)
 - [Custom locations](#custom-locations)
+- [Embedding in iframes](#embedding-in-iframes)
 - [WallPanel and Immich](#wallpanel-and-immich)
 - [Trust the local CA](#trust-the-local-ca)
 
@@ -36,6 +37,12 @@ When adding or editing a proxy, choose **Add location**, enter a path, target IP
 For example, `/api` matches `/api` and `/api/users`, but not `/apix`. The longest matching path wins; unmatched requests use the hostname's default target. Matching is case-sensitive and ignores the query string. The upstream receives the original path and query for HTTP and WebSocket requests.
 
 Use literal slash-separated path segments containing letters, digits, `.`, `_`, `~` or `-`. A trailing slash on a configured location is optional. The `/` location matches all paths.
+
+## Embedding in iframes
+
+Edit the proxy host, select **Allow embedding in iframes**, and save. The proxy removes `X-Frame-Options` and the `frame-ancestors` directive from `Content-Security-Policy` on that service's responses. Other CSP directives remain.
+
+The setting covers the host and its custom locations. It does not change the admin dashboard. Clear the checkbox to restore normal upstream header forwarding. Enable it only for services you trust to be framed by other pages.
 
 ## WallPanel and Immich
 

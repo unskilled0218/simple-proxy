@@ -9,5 +9,6 @@ button:disabled { background: #495b54; cursor: wait; } .link { display: block; m
 ul { list-style: none; padding: 0; } li { padding: 12px 16px; background: white; margin: 14px 0; border-radius: 6px; }
 li a,#address { font-size: 20px; overflow-wrap: anywhere; } li small,label,input,form span { display: block; }
 label { margin: 16px 0 4px; } input { border: 1px solid #657d73; padding: 8px 12px; width: 100%; min-height: 44px; }
+label.check { display: flex; align-items: center; gap: 8px; } label.check input { width: auto; min-height: auto; border: 0; padding: 0; margin: 0; }
 small { color: #40564e; overflow-wrap: anywhere; } form span,#saveStatus { color: #902828; } #saveStatus:empty { margin: 32px 0 0; }
 @media (max-width: 480px) { main { padding-inline: 24px; } h1 { font-size: 28px; } }

@@ -40,6 +40,13 @@ export async function openRoutes(dir, cidrs) {
       }
       route.corsOrigin = origin;
     }
+    const embed = input.embed === undefined ? routes.get(original)?.embed : input.embed;
+    if (embed !== undefined) {
+      const enabled = embed === true || embed === 'true';
+      const disabled = embed === false || embed === null || embed === '' || embed === 'false';
+      if (!enabled && !disabled) throw failure(400, 'Expected true or false.', 'embed');
+      if (enabled) route.embed = true;
+    }
     const locations = input.locations === undefined ? routes.get(original)?.locations : input.locations;
     if (locations === undefined) return route;
     if (!Array.isArray(locations)) throw failure(400, 'Expected a list of locations.');

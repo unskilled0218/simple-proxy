@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import https from 'node:https';
-import { once } from 'node:events';
+import { once, EventEmitter } from 'node:events';
 import WebSocket, { WebSocketServer } from 'ws';
 import { execFileSync } from 'node:child_process';
 import { mkdtemp, rm, readFile, mkdir } from 'node:fs/promises';
@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from '../src/server.js';
 import { openRoutes } from '../src/routes.js';
+import { stripEmbedFrames } from '../src/embed.js';
 
 async function temp(t) { const dir=await mkdtemp(join(tmpdir(),'proxy-test-')); t.after(()=>rm(dir,{recursive:true,force:true})); return dir; }
 async function listen(t,s) { await new Promise(resolve=>s.listen(0,'127.0.0.1',resolve)); t.after(()=>new Promise(resolve=>s.close(resolve))); return s.address().port; }
@@ -42,6 +43,71 @@ test('custom locations survive legacy edits and reject invalid changes atomicall
   assert.deepEqual((await openRoutes(dir, networks)).get('renamed').locations, [location]);
   await store.edit('renamed', {...route, locations:[]});
   assert.deepEqual((await openRoutes(dir, networks)).get('app').locations, []);
+});
+
+test('iframe embedding removes framing headers only when enabled', async t => {
+  const dir = await temp(t);
+  const policy = "default-src 'self'; frame-ancestors 'self' https://ha.example.test; script-src 'self'";
+  const upstream = http.createServer((req, res) => {
+    res.writeHead(200, {'x-frame-options':'DENY', 'content-security-policy':policy});
+    res.end('framed');
+  });
+  const route = {name:'app', ip:'127.0.0.1', port:await listen(t, upstream)};
+  const networks = '127.0.0.1/32';
+  const store = await openRoutes(dir, networks);
+  await store.add({...route, embed:true});
+  await store.add({...route, name:'plain'});
+  await store.edit('app', route);
+  assert.equal((await openRoutes(dir, networks)).get('app').embed, true);
+  for (const embed of ['TRUE', 'yes', 1, {}, []]) {
+    await assert.rejects(store.edit('app', {...route, embed}), {status:400, field:'embed'});
+  }
+  await store.edit('app', {...route, embed:false});
+  const cleared = JSON.parse(await readFile(join(dir, 'routes.json'), 'utf8')).find(row => row.name === 'app');
+  assert.equal(cleared.embed, undefined);
+  const location = {path:'/api', ip:route.ip, port:route.port};
+  await store.edit('app', {...route, embed:'true', locations:[location]});
+  assert.deepEqual((await openRoutes(dir, networks)).get('app'), {...route, embed:true, locations:[location]});
+  const port = await listen(t, await createApp({BASE_DOMAIN:'example.test', ADMIN_PASSWORD:'test', DATA_DIR:dir, ALLOWED_NETWORKS:networks}));
+  const ca = await readFile(join(dir, 'tls/authority/ca.crt'));
+  async function request(name, path = '/', headers = {}) {
+    const host = name + '.example.test';
+    return new Promise((resolve, reject) => {
+      const req = https.request({hostname:'127.0.0.1', port, servername:host, ca, path, headers:{host, ...headers}}, res => {
+        res.resume();
+        res.on('end', () => resolve(res));
+      });
+      req.on('error', reject);
+      req.end();
+    });
+  }
+  for (const path of ['/', '/api/users']) {
+    const response = await request('app', path);
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.headers['x-frame-options'], undefined);
+    assert.equal(response.headers['content-security-policy'], "default-src 'self'; script-src 'self'");
+  }
+  const plain = await request('plain', '/');
+  assert.equal(plain.headers['x-frame-options'], 'DENY');
+  assert.equal(plain.headers['content-security-policy'], policy);
+  const authorization = 'Basic ' + Buffer.from('admin:test').toString('base64');
+  const admin = await request('admin', '/api/proxies', {authorization});
+  assert.equal(admin.statusCode, 200);
+  assert.match(admin.headers['content-security-policy'], /frame-ancestors 'none'/);
+});
+
+test('iframe header rewrite handles mixed-case and array values', () => {
+  const proxy = new EventEmitter();
+  const mark = stripEmbedFrames(proxy);
+  const response = {};
+  mark(response);
+  const upstream = {headers:{
+    'X-Frame-Options':'DENY',
+    'Content-Security-Policy':["frame-ancestors 'none'", "default-src 'self'; frame-ancestors *; img-src *"]
+  }};
+  proxy.emit('proxyRes', upstream, {}, response);
+  assert.equal(upstream.headers['X-Frame-Options'], undefined);
+  assert.deepEqual(upstream.headers['Content-Security-Policy'], ["default-src 'self'; img-src *"]);
 });
 
 test('Immich host enforces its configured dashboard origin', async t => {
