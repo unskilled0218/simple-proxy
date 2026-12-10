@@ -6,11 +6,17 @@ const browser=await chromium.connect(process.env.PW_TEST_CONNECT_WS_ENDPOINT);
 try {
   for (const width of [360,760]) {
     const page=await browser.newPage({viewport:{width,height:820}});
-    let listFailed=false,saveFailed=false,keyRequests=0;
+    let listFailed=false,saveFailed=false,keyRequests=0,loggedIn=false;
     const rows=[];
     await page.route('https://*.example.test/**',async route=>{
       const req=route.request(),url=new URL(req.url());
       if(url.hostname!=='admin.example.test') return route.fulfill({body:'Service opened'});
+      if(url.pathname==='/api/login') {
+        loggedIn=req.postDataJSON().password==='fixture';
+        return loggedIn?route.fulfill({json:{ok:true}}):route.fulfill({status:401,json:{field:'password',message:'Incorrect password.'}});
+      }
+      if(url.pathname==='/api/logout'){loggedIn=false;return route.fulfill({json:{ok:true}});}
+      if(!loggedIn && url.pathname.startsWith('/api/proxies')) return route.fulfill({status:401,json:{message:'Authentication required.'}});
       if(url.pathname.startsWith('/api/proxies/')) {
         const index=rows.findIndex(r=>r.name===url.pathname.split('/').pop());
         if(index<0) return route.fulfill({status:404});
@@ -33,7 +39,12 @@ try {
       if(!saveFailed){saveFailed=true;return route.fulfill({status:503});}
       rows.push(r);return route.fulfill({status:201,json:r});
     });
-    await page.goto('https://admin.example.test');await page.getByText('Retry',{exact:true}).click();
+    await page.goto('https://admin.example.test');
+    await page.locator('#login h1:focus').waitFor();
+    await page.locator('#password').fill('wrong');await page.locator('#loginButton').click();
+    await page.getByText('Incorrect password.',{exact:false}).waitFor();
+    await page.locator('#password').fill('fixture');await page.locator('#loginButton').click();
+    await page.getByText('Retry',{exact:true}).click();
     await page.getByText('No proxies yet.',{exact:false}).waitFor();
     const downloadKey=page.getByRole('button',{name:'Download CA key'});
     page.once('dialog',dialog=>dialog.dismiss());await downloadKey.click();
@@ -93,6 +104,8 @@ try {
       assert.deepEqual(await matches.allTextContents(),expected.map(name=>`${name}.example.test`));
       if(!expected.length) await page.getByText('No matching proxies.').waitFor();
     }
+    await page.getByRole('button',{name:'Log out'}).click();
+    await page.locator('#login h1:focus').waitFor();assert.equal(loggedIn,false);
     await page.close();console.log(`Passed dashboard flow at ${width}px`);
   }
 } finally {await browser.close();}

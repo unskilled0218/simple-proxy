@@ -3,7 +3,7 @@ const fields = ['name','ip','port','corsOrigin'];
 let domain, editing;
 const saveLabel = () => editing ? 'Save changes' : 'Create proxy';
 function show(id) {
-  for (const page of ['home','create','ready']) $(page).hidden = page !== id;
+  for (const page of ['login','home','create','ready']) $(page).hidden = page !== id;
   $(id).querySelector('h1').focus();
 }
 const hostname = name => `${name}.${domain}`;
@@ -24,6 +24,7 @@ async function load() {
   show('home'); $('list').replaceChildren(); $('listStatus').textContent='Loading proxies…'; $('retry').hidden=true; $('add').disabled=true;
   try {
     const response = await fetch('/api/proxies');
+    if (response.status === 401) { show('login'); $('password').focus(); return; }
     if (!response.ok) throw Error();
     const data = await response.json(); domain=data.domain;
     $('downloadCA').hidden=!data.hasLocalCA;
@@ -84,6 +85,29 @@ function openForm(route) {
   showForm(route);
 }
 $('add').onclick=()=>openForm();
+$('loginForm').onsubmit=async event=>{
+  event.preventDefault();
+  const inputs=[$('username'),$('password')],button=$('loginButton');
+  $('loginError').textContent=''; $('loginStatus').textContent='Logging in…';
+  for (const input of inputs) input.disabled=true; button.disabled=true;
+  try {
+    const response=await fetch('/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:$('username').value.trim(),password:$('password').value})});
+    const result=await response.json();
+    if (!response.ok) throw Error(result.message || 'Could not log in.');
+    $('password').value=''; $('loginStatus').textContent='';
+    await load();
+  } catch (error) {
+    $('loginError').textContent=error.message || 'Could not log in.';
+    $('loginStatus').textContent=''; $('password').focus(); $('password').select();
+  } finally {
+    for (const input of inputs) input.disabled=false; button.disabled=false;
+  }
+};
+$('logout').onclick=async()=>{
+  try { await fetch('/api/logout',{method:'POST'}); } catch {}
+  $('password').value=''; $('loginError').textContent=''; $('loginStatus').textContent='';
+  show('login'); $('password').focus();
+};
 $('downloadKey').onclick=()=>{
   if (!window.confirm(`Anyone with the CA private key can issue trusted certificates for ${domain}. Download it?`)) return;
   const link=document.createElement('a'); link.href='/ca.key'; link.download='ca.key'; link.click();

@@ -22,7 +22,7 @@ If changing the user on an existing deployment, stop the proxy, back up `./data`
 
 Allow TCP 443 from trusted clients. Open `https://admin.home.lan` and sign in as `admin`. For a service listening on `192.168.0.10:8080`, enter `photos`, `192.168.0.10`, and `8080`. Visit `https://photos.home.lan`.
 
-Only configure trusted HTTP upstreams within the allowed CIDRs. The container must have network access to them. The dashboard password protects administration; each upstream handles its own user authentication. Use a dedicated domain for mutually trusted services. Back up the `routes` volume. Run one writer per volume.
+Only configure trusted HTTP upstreams within the allowed CIDRs. The container must have network access to them. Log in with the dashboard password; the session cookie protects administration, and **Log out** ends it. A proxy restart also ends all sessions. Each upstream handles its own user authentication. Use a dedicated domain for mutually trusted services. Back up the `routes` volume. Run one writer per volume.
 
 Choose **Edit** beside a route to change its name, IP or port, then **Save changes**. Choose **Remove** and confirm the hostname to stop forwarding new requests. Changes survive restart. Removing a route does not stop its upstream service.
 

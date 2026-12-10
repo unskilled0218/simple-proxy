@@ -9,6 +9,17 @@ import https from 'node:https';
 import { certificates } from '../src/certificates.js';
 import { createApp } from '../src/server.js';
 
+function send(port,path,{method='GET',headers={},body,ca}={}) {
+  return new Promise((resolve,reject)=>{
+    const req=https.request({hostname:'127.0.0.1',port,servername:'admin.h.l',...(ca ? {ca} : {rejectUnauthorized:false}),headers:{host:'admin.h.l',...headers},agent:false,path,method},async res=>{
+      let text='';for await(const part of res)text+=part;
+      resolve({status:res.statusCode,headers:res.headers,body:text});
+    });req.on('error',reject);req.end(body);
+  });
+}
+const login=(port,password,ca)=>send(port,'/api/login',{method:'POST',headers:{origin:'https://admin.h.l','content-type':'application/json'},body:JSON.stringify({username:'admin',password}),ca});
+const cookieFrom=response=>response.headers['set-cookie'][0].split(';')[0];
+
 test('relative store supports first issuance and restart during CA rotation', async t => {
   const dir = await mkdtemp(join(tmpdir(),'simple-ca-'));
   t.after(()=>rm(dir,{recursive:true,force:true}));
@@ -42,17 +53,32 @@ test('managed CA persists across renewal and domain changes, and its certificate
   const server = await createApp(env);
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   try {
-    const request=(path,auth)=>new Promise((resolve,reject)=>{
-      const req=https.get({hostname:'127.0.0.1',port:server.address().port,servername:'admin.h.l',ca:first.publicCA,headers:{host:'admin.h.l'},auth,agent:false,path},async res=>{
-        let body='';for await(const part of res)body+=part;
-        resolve({status:res.statusCode,body});
-      });req.on('error',reject);
-    });
-    assert.equal((await request('/ca.crt')).status,401);
-    assert.deepEqual(await request('/ca.crt','admin:fixture'),{status:200,body:first.publicCA});
-    assert.equal((await request('/ca.key')).status,401);
+    const port=server.address().port;
+    const anonymous=await send(port,'/api/proxies',{ca:first.publicCA});
+    assert.equal(anonymous.status,401);
+    assert.equal(anonymous.headers['www-authenticate'],undefined);
+    const page=await send(port,'/',{ca:first.publicCA});
+    assert.equal(page.status,200);assert.match(page.body,/id="loginForm"/);
+    assert.equal((await send(port,'/ui.js',{ca:first.publicCA})).status,200);
+    const wrong=await login(port,'wrong',first.publicCA);
+    assert.equal(wrong.status,401);assert.equal(wrong.headers['set-cookie'],undefined);
+    const authenticated=await login(port,'fixture',first.publicCA);
+    assert.equal(authenticated.status,200);
+    const header=authenticated.headers['set-cookie'][0];
+    for (const flag of ['HttpOnly','Secure','SameSite=Strict','Path=/']) assert.match(header,new RegExp(flag));
+    const cookie=cookieFrom(authenticated);
+    const keyAnonymous=await send(port,'/ca.key',{ca:first.publicCA});
+    assert.equal(keyAnonymous.status,401);
+    assert.equal(keyAnonymous.headers['www-authenticate'],undefined);
+    assert.equal((await send(port,'/ca.crt',{ca:first.publicCA})).status,401);
+    const certResponse=await send(port,'/ca.crt',{headers:{Cookie:cookie},ca:first.publicCA});
+    assert.equal(certResponse.status,200);assert.equal(certResponse.body,first.publicCA);
     const caKey=await readFile(join(dir,'tls/authority/ca.key'),'utf8');
-    assert.deepEqual(await request('/ca.key','admin:fixture'),{status:200,body:caKey});
+    const keyResponse=await send(port,'/ca.key',{headers:{Cookie:cookie},ca:first.publicCA});
+    assert.equal(keyResponse.status,200);assert.equal(keyResponse.body,caKey);
+    const logout=await send(port,'/api/logout',{method:'POST',headers:{origin:'https://admin.h.l',Cookie:cookie},ca:first.publicCA});
+    assert.equal(logout.status,200);assert.match(logout.headers['set-cookie'][0],/Max-Age=0/);
+    assert.equal((await send(port,'/api/proxies',{headers:{Cookie:cookie},ca:first.publicCA})).status,401);
     const leaf=new X509Certificate(JSON.parse(await readFile(join(dir,'tls/server.json'))).cert);
     assert.ok(leaf.checkHost('h.l'));assert.ok(leaf.checkHost('photos.h.l'));assert.equal(leaf.checkHost('home.lan'),undefined);
   } finally {await new Promise(resolve=>server.close(resolve));}
@@ -69,13 +95,9 @@ test('user-supplied TLS does not expose a CA key or certificate', async t => {
   const server=await createApp(env);
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   try {
-    const request=path=>new Promise((resolve,reject)=>{
-      const req=https.get({hostname:'127.0.0.1',port:server.address().port,servername:'admin.h.l',rejectUnauthorized:false,headers:{host:'admin.h.l'},auth:'admin:fixture',agent:false,path},async res=>{
-        let body='';for await(const part of res)body+=part;
-        resolve({status:res.statusCode,body});
-      });req.on('error',reject);
-    });
-    assert.equal((await request('/ca.key')).status,404);
-    assert.equal((await request('/ca.crt')).status,404);
+    const port=server.address().port;
+    const cookie=cookieFrom(await login(port,'fixture'));
+    assert.equal((await send(port,'/ca.key',{headers:{Cookie:cookie}})).status,404);
+    assert.equal((await send(port,'/ca.crt',{headers:{Cookie:cookie}})).status,404);
   } finally {await new Promise(resolve=>server.close(resolve));}
 });

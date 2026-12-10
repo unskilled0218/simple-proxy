@@ -14,6 +14,15 @@ import { stripEmbedFrames } from '../src/embed.js';
 
 async function temp(t) { const dir=await mkdtemp(join(tmpdir(),'proxy-test-')); t.after(()=>rm(dir,{recursive:true,force:true})); return dir; }
 async function listen(t,s) { await new Promise(resolve=>s.listen(0,'127.0.0.1',resolve)); t.after(()=>new Promise(resolve=>s.close(resolve))); return s.address().port; }
+function login(port,ca,password,host='admin.example.test') {
+  return new Promise((resolve,reject)=>{
+    const req=https.request({hostname:'127.0.0.1',port,servername:host,ca,path:'/api/login',method:'POST',agent:false,headers:{host,origin:`https://${host}`,'content-type':'application/json'}},async res=>{
+      let text='';for await(const piece of res)text+=piece;
+      resolve({status:res.statusCode,headers:res.headers,body:text});
+    });req.on('error',reject);req.end(JSON.stringify({username:'admin',password}));
+  });
+}
+const sessionCookie=response=>response.headers['set-cookie'][0].split(';')[0];
 
 test('route creation is unique, persistent, and fails closed on write errors',async t=>{
   const dir=await temp(t), networks='127.0.0.1/32', store=await openRoutes(dir,networks);
@@ -90,8 +99,8 @@ test('iframe embedding removes framing headers only when enabled', async t => {
   const plain = await request('plain', '/');
   assert.equal(plain.headers['x-frame-options'], 'DENY');
   assert.equal(plain.headers['content-security-policy'], policy);
-  const authorization = 'Basic ' + Buffer.from('admin:test').toString('base64');
-  const admin = await request('admin', '/api/proxies', {authorization});
+  const cookie = sessionCookie(await login(port, ca, 'test'));
+  const admin = await request('admin', '/api/proxies', {cookie});
   assert.equal(admin.statusCode, 200);
   assert.match(admin.headers['content-security-policy'], /frame-ancestors 'none'/);
 });
@@ -176,13 +185,14 @@ test('trusted HTTPS dashboard and host routing',async t=>{
   const dir=await temp(t), cert=join(dir,'cert.pem'), key=join(dir,'key.pem');
   execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=*.example.test','-addext','subjectAltName=DNS:*.example.test','-out',cert,'-keyout',key],{stdio:'ignore'});
   const port=await listen(t,await createApp({BASE_DOMAIN:'example.test',ADMIN_PASSWORD:'fixture',ALLOWED_NETWORKS:'127.0.0.1/32',DATA_DIR:dir,TLS_CERT:cert,TLS_KEY:key}));
-  const ca=await readFile(cert), origin='https://admin.example.test', authorization='Basic '+Buffer.from('admin:fixture').toString('base64');
+  const ca=await readFile(cert), origin='https://admin.example.test';
+  const cookie=sessionCookie(await login(port,ca,'fixture'));
   const options=host=>({hostname:'127.0.0.1',port,servername:host,ca,agent:false});
   async function request(name,path,body,extra={},method=body?'POST':'GET') {
     const host=name+'.example.test';
-    return new Promise((resolve,reject)=>{const req=https.request({...options(host),path,method,headers:{host,authorization,origin,'content-type':'application/json',...extra}},async res=>{let text='';for await(const piece of res)text+=piece;resolve([res.statusCode,text]);});req.on('error',reject);req.end(body&&JSON.stringify(body));});
+    return new Promise((resolve,reject)=>{const req=https.request({...options(host),path,method,headers:{host,cookie,origin,'content-type':'application/json',...extra}},async res=>{let text='';for await(const piece of res)text+=piece;resolve([res.statusCode,text]);});req.on('error',reject);req.end(body&&JSON.stringify(body));});
   }
-  assert.equal((await request('admin','/api/proxies',undefined,{authorization:''}))[0],401);
+  assert.equal((await request('admin','/api/proxies',undefined,{cookie:''}))[0],401);
   assert.equal((await request('admin','/api/proxies',{}, {origin:'https://photos.example.test'}))[0],403);
   for (const name of ['photos','music']) {
     const publicOrigin=req=>`${req.headers['x-forwarded-proto']}://${req.headers.host}`;
