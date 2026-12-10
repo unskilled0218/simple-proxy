@@ -47,6 +47,7 @@ stage 'local setup'
 data settings "$root" "$work/settings.json"
 tag=$(field "$work/settings.json" tag)
 version=$(field "$work/settings.json" version)
+schema=$(field "$work/settings.json" schema)
 origin=$(field "$work/settings.json" gitea)
 repository=$(field "$work/settings.json" repository)
 image=$(field "$work/settings.json" image)
@@ -57,13 +58,21 @@ original_docker_context=${DOCKER_CONTEXT-}
 original_docker_config=${DOCKER_CONFIG:-$HOME/.docker}
 run 1048576 60 docker buildx inspect --bootstrap
 stage 'platform readiness'
-data platforms "$work/command.out"
+platforms=$(data platforms "$work/command.out") || stop 'Cannot determine builder platforms'
+if [[ "$platforms" == missing ]]; then
+  progress 'installing AMD64 and ARM64 emulation on the selected Docker host'
+  run 1048576 300 docker run --privileged --rm tonistiigi/binfmt --install amd64,arm64
+  run 1048576 60 docker buildx inspect --bootstrap
+  platforms=$(data platforms "$work/command.out") || stop 'Cannot verify builder platforms after setup'
+fi
+[[ "$platforms" == ready ]] || stop 'Builder must advertise linux/amd64 and linux/arm64 after setup'
 progress 'builder advertises linux/amd64 and linux/arm64'
 stage 'source verification'
 commit=$(data source "$root") || stop 'Cannot verify release source'
-# Validate captured notes before reading credentials or doing any registry write.
-stage 'release notes validation'
-data payload "$root" "$commit" "$work/payload.json"
+if [[ "$schema" == 1 ]]; then
+  stage 'release notes validation'
+  data payload "$root" "$commit" "$work/payload.json"
+fi
 stage 'credential preparation'
 data auth "$root" "$work"
 registry_host=${image%%/*}
@@ -107,6 +116,17 @@ tag_confirmed=false
 promotion_confirmed=false
 run 65536 60 git -C "$root" tag --list "$tag"
 [[ ! -s "$work/command.out" ]] || stop 'Local tag exists without a remote publication; inspect before building'
+if [[ "$schema" == 2 ]]; then
+  stage 'release source preparation'
+  publication_state=possible
+  commit=$(data prepare-release "$root" "$work" "$commit") || stop 'Cannot prepare release source'
+  if [[ "$commit" == unchanged ]]; then
+    echo 'No new commits since the post-release version bump'
+    exit 0
+  fi
+  data settings "$root" "$work/settings.json"
+  data payload "$root" "$commit" "$work/payload.json"
+fi
 predecessor=$(data resolve "$root" "$work" latest) || stop 'Cannot capture predecessor alias'
 stage 'staging lookup'
 prepared=$(data image "$root" "$work" "$version" "$commit" missing) || stop 'Cannot verify version tag evidence'

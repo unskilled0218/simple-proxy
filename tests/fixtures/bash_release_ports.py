@@ -114,7 +114,12 @@ if tool == "git":
   if "ls-remote" in arguments and "refs/heads/main" in arguments and state.get("wrong_main"):
     print("a" * 40 + "\trefs/heads/main")
     sys.exit(0)
-  is_push = "push" in arguments
+  source_push = "push" in arguments and any(arg.endswith(":refs/heads/main") for arg in arguments)
+  if source_push:
+    event("source-push")
+    if state.get("reject_source") or (state.get("reject_bump") and state["releases"]):
+      sys.exit(1)
+  is_push = "push" in arguments and not source_push
   if is_push:
     event("tag-push")
   tags = "ls-remote" in arguments and "--tags" in arguments
@@ -157,6 +162,8 @@ if tool == "git":
     sys.stderr.buffer.write(result.stderr)
   else:
     result = subprocess.run(["/usr/bin/git", *arguments])
+  if source_push and state.get("lose_source_response"):
+    sys.exit(1)
   if is_push and state.pop("lose_tag", False):
     save()
     sys.exit(1)
@@ -170,7 +177,18 @@ if tool == "docker":
     event("builder")
     if state.get("builder_failure"):
       sys.exit(1)
-    print("Platforms: " + ("linux/amd64" if state.get("unsupported") else "linux/amd64, linux/arm64"))
+    assert arguments == ["buildx", "inspect", "--bootstrap"]
+    print("Platforms: " + state.get("advertised", "linux/amd64" if state.get("unsupported") else "linux/amd64, linux/arm64"))
+  elif arguments == ["run", "--privileged", "--rm", "tonistiigi/binfmt", "--install", "amd64,arm64"]:
+    event("binfmt")
+    if state.get("install_failure"):
+      sys.exit(1)
+    if state.get("repairable"):
+      state["unsupported"] = False
+      save()
+    if state.get("reinspect_failure"):
+      state["builder_failure"] = True
+      save()
   elif arguments[:2] == ["context", "show"]:
     print(selection["context"])
   elif arguments[0] == "login":
