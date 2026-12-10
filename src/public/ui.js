@@ -27,6 +27,7 @@ async function load() {
     if (!response.ok) throw Error();
     const data = await response.json(); domain=data.domain;
     $('downloadCA').hidden=!data.hasLocalCA;
+    $('downloadKey').hidden=!data.hasLocalCA;
     for (const r of data.routes.sort((a,b)=>a.name.localeCompare(b.name,'en'))) {
       const row=document.createElement('li'), link=document.createElement('a'), detail=document.createElement('small');
       row.dataset.search=`${r.name} ${r.ip} ${r.port}`.toLowerCase();
@@ -79,6 +80,10 @@ function openForm(route) {
   clearErrors(); preview(); show('create');
 }
 $('add').onclick=()=>openForm();
+$('downloadKey').onclick=()=>{
+  if (!window.confirm(`Anyone with the CA private key can issue trusted certificates for ${domain}. Download it?`)) return;
+  const link=document.createElement('a'); link.href='/ca.key'; link.download='ca.key'; link.click();
+};
 $('retry').onclick=$('cancel').onclick=$('back').onclick=load;
 $('form').onsubmit=async event=>{
   event.preventDefault(); clearErrors(); busy(true); $('saveStatus').textContent=$('save').textContent=editing ? 'Saving…' : 'Creating…';

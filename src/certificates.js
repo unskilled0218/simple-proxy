@@ -26,8 +26,9 @@ async function authority(dir) {
     } finally { await rm(stage,{recursive:true,force:true}); }
   }
   const cert = new X509Certificate(await readFile(join(caDir,'ca.crt')));
-  if (!cert.ca || !cert.checkPrivateKey(createPrivateKey(await readFile(join(caDir,'ca.key'))))) throw Error('Invalid TLS authority');
-  return { cert, dir: caDir };
+  const key = await readFile(join(caDir,'ca.key'),'utf8');
+  if (!cert.ca || !cert.checkPrivateKey(createPrivateKey(key))) throw Error('Invalid TLS authority');
+  return { cert, key, dir: caDir };
 }
 
 async function issue(dir, domain, ca, days) {
@@ -71,5 +72,5 @@ export async function certificates(env, domain) {
     if (rotate) throw Error('TLS authority expires soon; rotate it before issuing a server certificate');
     return issue(dir,domain,ca,days);
   }
-  return { tls:await refresh(), refresh, publicCA:ca.cert.toString() };
+  return { tls:await refresh(), refresh, publicCA:ca.cert.toString(), caKey:ca.key };
 }

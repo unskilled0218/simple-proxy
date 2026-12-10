@@ -16,7 +16,7 @@ async function body(req) {
   try { return JSON.parse(Buffer.concat(chunks).toString()); } catch { throw failure(400, 'Expected JSON.'); }
 }
 
-export function dashboard(domain, password, routes, publicCA) {
+export function dashboard(domain, password, routes, publicCA, caKey) {
   const expected = digest('Basic ' + Buffer.from(`admin:${password}`).toString('base64'));
   return async function handle(req, res) {
     res.setHeader('cache-control','no-store');
@@ -29,6 +29,10 @@ export function dashboard(domain, password, routes, publicCA) {
       if (req.url === '/ca.crt' && req.method === 'GET' && publicCA) {
         res.writeHead(200,{'content-type':'application/x-pem-file','content-disposition':'attachment; filename="ca.crt"'});
         return res.end(publicCA);
+      }
+      if (req.url === '/ca.key' && req.method === 'GET' && caKey) {
+        res.writeHead(200,{'content-type':'application/x-pem-file','content-disposition':'attachment; filename="ca.key"'});
+        return res.end(caKey);
       }
       const asset = assets.get(req.url);
       if (req.method === 'GET' && asset) { res.writeHead(200, { 'content-type': asset.type+'; charset=utf-8' }); return res.end(asset.body); }

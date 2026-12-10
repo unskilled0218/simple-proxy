@@ -6,7 +6,7 @@ const browser=await chromium.connect(process.env.PW_TEST_CONNECT_WS_ENDPOINT);
 try {
   for (const width of [360,760]) {
     const page=await browser.newPage({viewport:{width,height:820}});
-    let listFailed=false,saveFailed=false;
+    let listFailed=false,saveFailed=false,keyRequests=0;
     const rows=[];
     await page.route('https://*.example.test/**',async route=>{
       const req=route.request(),url=new URL(req.url());
@@ -17,6 +17,7 @@ try {
         if(req.method()==='DELETE'){rows.splice(index,1);return route.fulfill({status:204});}
         if(req.method()==='PUT'){rows[index]=req.postDataJSON();return route.fulfill({json:rows[index]});}
       }
+      if(url.pathname==='/ca.key'){keyRequests++;return route.fulfill({body:'',contentType:'application/x-pem-file'});}
       if(url.pathname!=='/api/proxies') {
         const file={'/':'index.html','/ui.css':'ui.css','/ui.js':'ui.js'}[url.pathname];
         if(!file)return route.fulfill({status:404});
@@ -24,7 +25,7 @@ try {
       }
       if(req.method()==='GET') {
         if(!listFailed){listFailed=true;return route.fulfill({status:503});}
-        return route.fulfill({json:{domain:'example.test',routes:rows}});
+        return route.fulfill({json:{domain:'example.test',routes:rows,hasLocalCA:true}});
       }
       const r=req.postDataJSON();
       const field=rows.some(x=>x.name===r.name)?'name':r.ip!=='192.0.2.10'?'ip':r.port!==8080?'port':null;
@@ -34,6 +35,12 @@ try {
     });
     await page.goto('https://admin.example.test');await page.getByText('Retry',{exact:true}).click();
     await page.getByText('No proxies yet.',{exact:false}).waitFor();
+    const downloadKey=page.getByRole('button',{name:'Download CA key'});
+    page.once('dialog',dialog=>dialog.dismiss());await downloadKey.click();
+    assert.equal(keyRequests,0);
+    const keyRequest=page.waitForRequest('**/ca.key');
+    page.once('dialog',dialog=>dialog.accept());await downloadKey.click();
+    await keyRequest;assert.equal(keyRequests,1);
     await page.locator('#add').click();await page.locator('#name').fill('photos');
     await page.locator('#save').click();await page.locator('#ip:focus').waitFor();await page.locator('#ip').fill('192.0.2.10');
     await page.locator('#save').click();await page.locator('#port:focus').waitFor();await page.locator('#port').fill('8080');

@@ -12,8 +12,8 @@ export async function createApp(env) {
   if (!domain || domain.length > 189 || !domain.split('.').every(s => label.test(s))) throw Error('Set BASE_DOMAIN to a DNS suffix');
   if (!env.ADMIN_PASSWORD) throw Error('Set ADMIN_PASSWORD');
   const routes = await openRoutes(env.DATA_DIR || '/data', env.ALLOWED_NETWORKS || '');
-  const {tls,refresh,publicCA} = await certificates(env,domain);
-  const admin = dashboard(domain, env.ADMIN_PASSWORD, routes, publicCA);
+  const {tls,refresh,publicCA,caKey} = await certificates(env,domain);
+  const admin = dashboard(domain, env.ADMIN_PASSWORD, routes, publicCA, caKey);
   const proxy = createProxyServer({ changeOrigin: false, headers: { 'x-forwarded-proto': 'https' }, proxyTimeout: 30000, upgradeTimeout: 10000 });
   const handleCors = hostCors(proxy);
   const markEmbed = stripEmbedFrames(proxy);
