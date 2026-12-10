@@ -49,8 +49,16 @@ try {
     await page.locator('#add').click();await page.locator('#name').fill('photos');await page.locator('#save').click();await page.locator('#name:focus').waitFor();
     await page.locator('#cancel').click();await page.locator('#list a').click();assert.equal(page.url(),'https://photos.example.test/');
     await page.goto('https://admin.example.test');
+    const listURL=page.url(),historyLength=await page.evaluate(()=>history.length);
     await page.getByRole('button',{name:'Edit photos.example.test'}).click();
     assert.equal(await page.locator('#port').inputValue(),'8080');
+    assert.equal(await page.evaluate(()=>history.state?.view),'edit');
+    assert.equal(await page.evaluate(()=>history.length),historyLength+1);
+    await page.goBack();await page.locator('#list a').waitFor();
+    assert.equal(page.url(),listURL);assert.equal(await page.locator('#create').isVisible(),false);
+    await page.goForward();await page.locator('#create').waitFor();
+    assert.equal(await page.locator('#port').inputValue(),'8080');
+    assert.equal(await page.evaluate(()=>history.state?.view),'edit');
     await page.getByRole('button',{name:'Add location'}).click();
     await page.getByLabel('Path',{exact:true}).fill('/api');
     await page.getByLabel('Location target IP').fill('192.0.2.11');

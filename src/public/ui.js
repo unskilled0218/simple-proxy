@@ -69,7 +69,7 @@ function addLocation(location = {}) {
 }
 $('addLocation').onclick = () => addLocation().querySelector('input').focus();
 $('name').oninput=preview;
-function openForm(route) {
+function showForm(route) {
   editing=route?.name;
   $('form').reset();
   $('embed').checked=route?.embed===true;
@@ -79,12 +79,25 @@ function openForm(route) {
   $('create').querySelector('h1').textContent=editing ? 'Edit HTTPS proxy' : 'Create HTTPS proxy';
   clearErrors(); preview(); show('create');
 }
+function openForm(route) {
+  if (route) history.pushState({ view:'edit', route }, '', location.href);
+  showForm(route);
+}
 $('add').onclick=()=>openForm();
 $('downloadKey').onclick=()=>{
   if (!window.confirm(`Anyone with the CA private key can issue trusted certificates for ${domain}. Download it?`)) return;
   const link=document.createElement('a'); link.href='/ca.key'; link.download='ca.key'; link.click();
 };
-$('retry').onclick=$('cancel').onclick=$('back').onclick=load;
+$('retry').onclick=load;
+function goBack() {
+  if (history.state?.view === 'edit') history.back();
+  else load();
+}
+$('cancel').onclick=$('back').onclick=goBack;
+window.addEventListener('popstate', event => {
+  if (event.state?.view === 'edit') showForm(event.state.route);
+  else load();
+});
 $('form').onsubmit=async event=>{
   event.preventDefault(); clearErrors(); busy(true); $('saveStatus').textContent=$('save').textContent=editing ? 'Saving…' : 'Creating…';
   const input={ name:$('name').value.trim(), ip:$('ip').value.trim(), port:/^\d+$/.test($('port').value) ? Number($('port').value) : null };
